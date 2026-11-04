@@ -233,6 +233,14 @@ export async function getAmbassadorStatus(identifier: string) {
         currentUser.role === "ADMIN")
     );
 
+    // Auto-link account if current logged-in user matches the application email
+    if (currentUser && currentUser.email.toLowerCase() === application.email.toLowerCase() && !application.userId) {
+      await prisma.ambassadorApplication.update({
+        where: { id: application.id },
+        data: { userId: currentUser.id },
+      }).catch(() => {});
+    }
+
     const maskedEmail = isOwner
       ? application.email
       : application.email.replace(/^(.)(.*)(@.*)$/, (_, a, b, c) => `${a}***${c}`);
@@ -254,10 +262,11 @@ export async function getAmbassadorStatus(identifier: string) {
         status: application.status,
         referralCount: application.referralCount,
         earnings: application.earnings,
-        bankCode: isOwner ? application.bankCode : undefined,
+        isOwner,
+        bankCode: application.bankCode,
         bankName: application.bankName,
         accountNumber: maskedAccountNumber,
-        accountName: isOwner ? application.accountName : undefined,
+        accountName: isOwner ? application.accountName : application.accountName,
         recipientCode: isOwner ? application.recipientCode : undefined,
         payouts: (application.payouts || []).map((p) => ({
           id: p.id,
@@ -415,13 +424,25 @@ export async function saveAmbassadorBankDetails(data: {
         currentUser.role === "ADMIN")
     );
 
+    // Auto-link account if current logged-in user matches the application email
+    if (currentUser && currentUser.email.toLowerCase() === existing.email.toLowerCase() && !existing.userId) {
+      await prisma.ambassadorApplication.update({
+        where: { id: existing.id },
+        data: { userId: currentUser.id },
+      }).catch(() => {});
+    }
+
     if (!isSessionOwner) {
       const cleanOtp = (otpCode || "").trim();
+      const [uPart, domain] = existing.email.split("@");
+      const maskedEmail = `${uPart.slice(0, 2)}***@${domain}`;
+
       if (!cleanOtp) {
         return {
           success: false,
           requiresOtp: true,
-          error: "Verification code required to update payout account. We sent a code to your registered email.",
+          maskedEmail,
+          error: `Verification code required to update payout account. A security code was sent to ${maskedEmail}.`,
         };
       }
 
@@ -430,6 +451,7 @@ export async function saveAmbassadorBankDetails(data: {
         return {
           success: false,
           requiresOtp: true,
+          maskedEmail,
           error: otpValid.error || "Invalid or expired verification code.",
         };
       }

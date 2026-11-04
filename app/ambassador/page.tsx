@@ -169,10 +169,10 @@ export default function AmbassadorPage() {
       const res = await getAmbassadorStatus(query);
       if (res.success && res.application) {
         setStatusResult(res.application);
-        if (res.application.bankCode) {
-          setBankCode(res.application.bankCode);
+        if (res.application.bankCode || (res.application.bankName && res.application.accountNumber)) {
+          setBankCode(res.application.bankCode || "");
           setBankName(res.application.bankName || "");
-          setAccountNumber(res.application.accountNumber || "");
+          setAccountNumber(res.application.isOwner ? (res.application.accountNumber || "") : "");
           setAccountName(res.application.accountName || "");
           setIsEditingBank(false);
         } else {
@@ -280,6 +280,9 @@ export default function AmbassadorPage() {
           accountName,
         }));
       } else if ((res as any).requiresOtp) {
+        if ((res as any).maskedEmail) {
+          setMaskedOtpEmail((res as any).maskedEmail);
+        }
         setShowOtpModal(true);
         if (otp) {
           setOtpModalError(res.error || "Invalid verification code.");
@@ -848,18 +851,24 @@ export default function AmbassadorPage() {
                         Add your Nigerian bank details to receive referral commission payouts directly to your account.
                       </p>
                     </div>
-                    {statusResult.bankCode && !isEditingBank && (
+                    {(statusResult.bankCode || statusResult.bankName) && !isEditingBank && (
                       <button
                         type="button"
                         className={styles.editBankBtn}
-                        onClick={() => setIsEditingBank(true)}
+                        onClick={() => {
+                          setIsEditingBank(true);
+                          if (!statusResult.isOwner) {
+                            setAccountNumber("");
+                            setAccountName("");
+                          }
+                        }}
                       >
                         <i className="fas fa-edit"></i> Edit Details
                       </button>
                     )}
                   </div>
 
-                  {statusResult.bankCode && !isEditingBank ? (
+                  {(statusResult.bankCode || statusResult.bankName) && !isEditingBank ? (
                     <div className={styles.bankConfiguredBox}>
                       <div className={styles.bankDetailsRow}>
                         <div className={styles.bankDetailItem}>
@@ -874,7 +883,7 @@ export default function AmbassadorPage() {
                         </div>
                         <div className={styles.bankDetailItem}>
                           <span className={styles.bankDetailLabel}>Account Name</span>
-                          <span className={styles.bankDetailValue}>{statusResult.accountName}</span>
+                          <span className={styles.bankDetailValue}>{statusResult.accountName || statusResult.fullName}</span>
                         </div>
                         <div className={styles.bankDetailItem}>
                           <span className={styles.bankDetailLabel}>Verification</span>
@@ -886,6 +895,25 @@ export default function AmbassadorPage() {
                     </div>
                   ) : (
                     <div className={styles.bankForm}>
+                      {!statusResult.isOwner && (
+                        <div style={{
+                          padding: "10px 14px",
+                          background: "#f0fdf4",
+                          border: "1px solid #bbf7d0",
+                          borderRadius: "8px",
+                          marginBottom: "16px",
+                          fontSize: "0.82rem",
+                          color: "#166534",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px"
+                        }}>
+                          <i className="fas fa-shield-alt" style={{ color: "#16a34a" }}></i>
+                          <span>
+                            Security note: Saving new bank details will require a 6-digit verification code sent to your registered email ({statusResult.email}).
+                          </span>
+                        </div>
+                      )}
                       <div className={styles.bankFormGrid}>
                         <div>
                           <label className={styles.label}>Select Bank *</label>
@@ -959,7 +987,7 @@ export default function AmbassadorPage() {
                             </>
                           )}
                         </button>
-                        {statusResult.bankCode && (
+                        {(statusResult.bankCode || statusResult.bankName) && (
                           <button
                             type="button"
                             className={styles.cancelBankBtn}
@@ -967,7 +995,7 @@ export default function AmbassadorPage() {
                               setIsEditingBank(false);
                               setBankCode(statusResult.bankCode || "");
                               setBankName(statusResult.bankName || "");
-                              setAccountNumber(statusResult.accountNumber || "");
+                              setAccountNumber(statusResult.isOwner ? (statusResult.accountNumber || "") : "");
                               setAccountName(statusResult.accountName || "");
                               setBankError(null);
                             }}

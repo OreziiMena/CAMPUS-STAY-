@@ -108,29 +108,37 @@ export async function verifyOTP(email: string, code: string, purpose: "EMAIL_VER
     // Code is valid 
     await prisma.oTP.delete({ where: { id: otpRecord.id } }).catch(() => {});
 
-    // Update user's email verification status
-    const user = await prisma.user.update({
-      where: { email },
-      data: { isEmailVerified: true },
-    });
+    // Update user's email verification status if user exists in User table
+    let userRole = "STUDENT";
+    try {
+      const user = await prisma.user.update({
+        where: { email },
+        data: { isEmailVerified: true },
+      });
+      userRole = user.role;
 
-    // Automatically sign session cookie
-    const cookieStore = await cookies();
-    const token = signSession({
-      userId: user.id,
-      role: user.role,
-      tokenVersion: user.tokenVersion || 1,
-      expiresAt: Date.now() + 60 * 60 * 24 * 7 * 1000, // 7 days in milliseconds
-    });
-    cookieStore.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 7,
-    });
+      // Automatically sign session cookie only for EMAIL_VERIFICATION
+      if (purpose === "EMAIL_VERIFICATION") {
+        const cookieStore = await cookies();
+        const token = signSession({
+          userId: user.id,
+          role: user.role,
+          tokenVersion: user.tokenVersion || 1,
+          expiresAt: Date.now() + 60 * 60 * 24 * 7 * 1000, // 7 days in milliseconds
+        });
+        cookieStore.set(SESSION_COOKIE_NAME, token, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          sameSite: "lax",
+          maxAge: 60 * 60 * 24 * 7,
+        });
+      }
+    } catch {
+      // User might not exist yet (e.g. ambassador applicant without a student user account)
+    }
 
-    return { success: true, role: user.role };
+    return { success: true, role: userRole };
   } catch (err: any) {
     return { success: false, error: err.message || "Failed to verify OTP." };
   }
