@@ -5,6 +5,7 @@ import { getCurrentUser } from "./auth";
 import { NIGERIAN_BANKS } from "@/lib/banks";
 import { logAuditEvent } from "@/lib/audit";
 import { verifyTOTPCode, verifyBackupCode } from "@/lib/totp";
+import { decryptData } from "@/lib/encryption";
 import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/email-sanitizer";
 
@@ -142,7 +143,8 @@ export async function saveAgentBankDetails(data: {
       // 1. Check TOTP Code
       let valid = false;
       if (dbUser.twoFactorSecret) {
-        valid = verifyTOTPCode(cleanCode, dbUser.twoFactorSecret);
+        const plainSecret = decryptData(dbUser.twoFactorSecret);
+        valid = verifyTOTPCode(cleanCode, plainSecret);
       }
 
       // 2. Fallback to backup code

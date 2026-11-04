@@ -166,22 +166,37 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Verification & Testing
 
-Verify TypeScript compilation and type safety:
+### 1. Automated Vitest Test Suite
+Run the automated unit and server action test suite:
+```bash
+npm test
+```
+The test suite covers:
+- **AES-256-GCM Encryption**: Roundtrip encryption/decryption, legacy plaintext backward compatibility, and ciphertext tamper resistance.
+- **TOTP Two-Factor Authentication**: RFC-compliant TOTP generation, ±1 window time-drift tolerance, URI generation, and single-use backup code verification.
+- **Payment & Escrow Financial Logic**: Standard tour splits (₦5,010 agent payout / ₦2,490 platform fee), disputed refund calculations (₦5,000 student refund / ₦2,500 retention), and ambassador commission tracking (₦1,000 per referral).
+- **Upload File Signature Validator**: Magic number byte verification (JPEG, PNG, WebP, PDF) preventing disguised executables.
+- **Email Content & URL Sanitizer**: XSS prevention and safe protocol validation.
+
+### 2. TypeScript Compilation Check
+Verify type safety across the entire codebase:
 ```bash
 npx tsc --noEmit
 ```
 
-Build for production:
+### 3. Production Build
 ```bash
 npm run build
 ```
 
 ---
 
-##  Security & Data Integrity
+## Security & Observability
 
-- **Role-Based Authorization**: Enforced on server actions and routes for Students, Agents, and Administrators.
-- **Admin 2FA Security**: Multi-factor authentication via TOTP with encrypted recovery codes.
+- **Centralized Error Monitoring**: Integrated with **Sentry** (`@sentry/nextjs`) across client, server, and edge environments for automated real-time exception alerting.
+- **AES-256-GCM At-Rest Encryption**: TOTP secrets are encrypted at rest with random 12-byte IVs and 16-byte authentication tags.
+- **Ambassador Payout OTP Protection**: Updating ambassador bank payout details requires a 6-digit email OTP verification challenge.
+- **Strict Role-Based Authorization**: Every admin action (`deletePropertyByAdmin`, `deleteUserByAdmin`, ledger disbursements) strictly enforces `requireAdminUser()`.
 - **Payment Verification**: Dual verification via cryptographic Paystack webhook signatures and manual receipt audits.
 - **Contact Privacy**: Phone numbers masked until formal inspection verification, with roommate contact directly unlocked.
 

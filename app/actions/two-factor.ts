@@ -17,6 +17,7 @@ import {
 import { generateOTP, verifyOTP } from "./otp";
 import { logAuditEvent } from "@/lib/audit";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { encryptData, decryptData } from "@/lib/encryption";
 
 const SESSION_COOKIE_NAME = "campus_stay_session";
 
@@ -148,7 +149,7 @@ export async function confirm2FA(data: { secret: string; code: string; backupCod
       where: { id: user.id },
       data: {
         twoFactorEnabled: true,
-        twoFactorSecret: secret,
+        twoFactorSecret: encryptData(secret),
         twoFactorBackupCodes: hashedBackupCodes,
         twoFactorConfirmedAt: new Date(),
       },
@@ -199,7 +200,8 @@ export async function disable2FA(data: { code: string }) {
     }
 
     if (dbUser.twoFactorSecret) {
-      const isValid = verifyTOTPCode(data.code, dbUser.twoFactorSecret);
+      const plainSecret = decryptData(dbUser.twoFactorSecret);
+      const isValid = verifyTOTPCode(data.code, plainSecret);
       if (!isValid) {
         return { success: false, error: "Invalid 6-digit code. Cannot disable 2FA without valid authentication." };
       }
@@ -378,7 +380,8 @@ export async function verify2FALogin(data: {
       if (!user.twoFactorSecret) {
         return { success: false, error: "2FA configuration error. Please use backup code or contact support." };
       }
-      const validTOTP = verifyTOTPCode(code, user.twoFactorSecret);
+      const plainSecret = decryptData(user.twoFactorSecret);
+      const validTOTP = verifyTOTPCode(code, plainSecret);
       if (!validTOTP) {
         return { success: false, error: "Invalid 6-digit authenticator code." };
       }

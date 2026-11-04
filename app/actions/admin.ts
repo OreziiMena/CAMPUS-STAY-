@@ -24,6 +24,21 @@ async function requireAdminUser() {
   return { user };
 }
 
+function parseRefundSplit(payment: { amount?: number | null; refundReason?: string | null }) {
+  const reason = (payment.refundReason || "").toLowerCase();
+  const amt = payment.amount || 7500;
+  if (reason.includes("5,000") || reason.includes("5000") || reason.includes("2,500") || reason.includes("2500")) {
+    const studentAmount = 5000;
+    const platformRetention = Math.max(0, amt - studentAmount);
+    return { studentAmount, platformRetention };
+  }
+  return { studentAmount: amt, platformRetention: 0 };
+}
+
+function isDisputedRecord(payment: { status?: string | null; disputeReason?: string | null; disputedAt?: Date | string | null }) {
+  return payment.status === "DISPUTED" || Boolean(payment.disputeReason) || Boolean(payment.disputedAt);
+}
+
 export async function getAdminDashboardData() {
   try {
     const auth = await requireAdminUser();
@@ -101,10 +116,11 @@ export async function getAdminDashboardData() {
 
 export async function toggleUserVerification(idOrProfileId: string, role: "STUDENT" | "AGENT", status: boolean) {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized. Admin access required." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error };
     }
+    const adminUser = auth.user!;
 
     let targetEmail: string | undefined;
     let targetName: string | undefined;
@@ -184,10 +200,11 @@ export async function toggleUserVerification(idOrProfileId: string, role: "STUDE
 
 export async function togglePropertyVerification(propertyId: string, status: boolean) {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized. Admin access required." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error };
     }
+    const adminUser = auth.user!;
 
     const updated = await prisma.property.update({
       where: { id: propertyId },
@@ -221,10 +238,11 @@ export async function togglePropertyVerification(propertyId: string, status: boo
 
 export async function deletePropertyByAdmin(propertyId: string) {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized. Admin access required." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error };
     }
+    const adminUser = auth.user!;
 
     const updated = await prisma.property.update({
       where: { id: propertyId },
@@ -254,10 +272,11 @@ export async function deletePropertyByAdmin(propertyId: string) {
 
 export async function deleteUserByAdmin(idOrProfileId: string, role?: "STUDENT" | "AGENT") {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized. Admin access required." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error };
     }
+    const adminUser = auth.user!;
 
     let targetUserId: string | null = null;
 
@@ -330,10 +349,11 @@ export async function deleteUserByAdmin(idOrProfileId: string, role?: "STUDENT" 
 
 export async function getAdminAnalyticsData() {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized. Admin access required." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error, require2FA: true };
     }
+    const adminUser = auth.user!;
 
     const totalUsers = await prisma.user.count({
       where: { deletedAt: null },
@@ -381,6 +401,8 @@ export async function getAdminAnalyticsData() {
         payoutStatus: true,
         reference: true,
         refundReason: true,
+        disputeReason: true,
+        disputedAt: true,
         paidAt: true,
         createdAt: true,
       },
@@ -401,16 +423,9 @@ export async function getAdminAnalyticsData() {
     let platformRefundRetention = 0;
     const refundedTours = inspectionPayments.filter((p) => p.status === "REFUNDED");
     refundedTours.forEach((p) => {
-      if (
-        p.reference === "INSP-PSK-XL3VA1-1790949215221" ||
-        (p.refundReason || "").includes("5,000") ||
-        (p.refundReason || "").includes("5000")
-      ) {
-        totalRefundedToStudents += 5000;
-        platformRefundRetention += (p.amount - 5000 > 0 ? p.amount - 5000 : 2500);
-      } else {
-        totalRefundedToStudents += p.amount;
-      }
+      const split = parseRefundSplit(p);
+      totalRefundedToStudents += split.studentAmount;
+      platformRefundRetention += split.platformRetention;
     });
 
     const netPlatformRevenue = activePlatformRevenue + platformRefundRetention;
@@ -418,8 +433,6 @@ export async function getAdminAnalyticsData() {
       (p) => p.payoutStatus === "DISBURSED"
     ).length;
     const totalDisbursedToAgents = disbursedPayoutsCount * 5010;
-    const isDisputedRecord = (p: any) =>
-      p.status === "DISPUTED" || Boolean(p.disputeReason) || p.reference === "INSP-PSK-XL3VA1-1790949215221";
     const disputedToursCount = inspectionPayments.filter(isDisputedRecord).length;
     const pendingTransfersCount = inspectionPayments.filter(
       (p) => p.status === "PENDING_ADMIN_APPROVAL"
@@ -483,10 +496,11 @@ export async function getAgentActivityLogs(params?: {
   limit?: number;
 }) {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized. Admin access required." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error };
     }
+    const adminUser = auth.user!;
 
     const { searchQuery, actionFilter, limit = 100 } = params || {};
 
@@ -530,10 +544,11 @@ export async function getAgentActivityLogs(params?: {
 
 export async function getBroadcastAudienceStats() {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error };
     }
+    const adminUser = auth.user!;
 
     const [
       allUsersCount,
@@ -575,10 +590,11 @@ export async function sendBroadcastEmailAction(params: {
   testEmail?: string;
 }) {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized. Admin access required." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error };
     }
+    const adminUser = auth.user!;
 
     const { audience, subject, headline, message, ctaText, ctaUrl, senderOption = "support", sendTestOnly, testEmail } = params;
 
@@ -848,8 +864,6 @@ export async function getAdminPaymentsData() {
     const pendingApprovalCount = payments.filter((p) => p.status === "PENDING_ADMIN_APPROVAL").length;
 
     // Disputed metrics
-    const isDisputedRecord = (p: any) =>
-      p.status === "DISPUTED" || Boolean(p.disputeReason) || p.reference === "INSP-PSK-XL3VA1-1790949215221";
     const disputedPayments = payments.filter(isDisputedRecord);
     const disputedCount = disputedPayments.length;
     const disputedVolume = disputedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
@@ -864,21 +878,18 @@ export async function getAdminPaymentsData() {
     let platformRefundRetention = 0;
 
     refundedPayments.forEach((p) => {
-      if (p.reference === "INSP-PSK-XL3VA1-1790949215221" || (p.refundReason || "").includes("5,000") || (p.refundReason || "").includes("5000")) {
-        totalRefundedToStudents += 5000;
-        platformRefundRetention += (p.amount - 5000 > 0 ? p.amount - 5000 : 2500);
-      } else {
-        totalRefundedToStudents += p.amount;
-      }
+      const split = parseRefundSplit(p);
+      totalRefundedToStudents += split.studentAmount;
+      platformRefundRetention += split.platformRetention;
     });
 
     return {
       success: true,
       payments: payments.map((p) => {
         const isRefunded = p.status === "REFUNDED";
-        const isSpecificPartialRefund = p.reference === "INSP-PSK-XL3VA1-1790949215221" || (p.refundReason || "").includes("5,000") || (p.refundReason || "").includes("5000");
-        const refundStudentAmount = isRefunded ? (isSpecificPartialRefund ? 5000 : p.amount) : null;
-        const refundPlatformRetention = isRefunded ? (isSpecificPartialRefund ? (p.amount - 5000 > 0 ? p.amount - 5000 : 2500) : 0) : null;
+        const split = isRefunded ? parseRefundSplit(p) : null;
+        const refundStudentAmount = isRefunded && split ? split.studentAmount : null;
+        const refundPlatformRetention = isRefunded && split ? split.platformRetention : null;
 
         return {
           id: p.id,
@@ -1558,10 +1569,11 @@ export async function refundInspectionPayment(paymentId: string, reason: string)
  */
 export async function getAdminAuditLogs(filters?: { action?: string; targetType?: string; limit?: number }) {
   try {
-    const adminUser = await getCurrentUser();
-    if (!adminUser || adminUser.role !== Role.ADMIN) {
-      return { success: false, error: "Unauthorized. Admin access required." };
+    const auth = await requireAdminUser();
+    if (auth.error) {
+      return { success: false, error: auth.error };
     }
+    const adminUser = auth.user!;
 
     const where: any = {};
     if (filters?.action && filters.action !== "ALL") {

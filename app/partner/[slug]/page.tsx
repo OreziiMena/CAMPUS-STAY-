@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -147,12 +147,14 @@ export default async function PartnerPage({ params }: PageProps) {
         </section>
 
         {/* Available Properties Section with Campus Filters & Pagination */}
-        <PartnerPropertyList
-          properties={properties}
-          partnerSlug={partner.slug}
-          partnerName={partner.agencyName}
-          whatsappLink={partner.whatsappLink}
-        />
+        <Suspense fallback={<div style={{ textAlign: "center", padding: "40px", color: "rgb(2, 53, 28)" }}><i className="fas fa-spinner fa-spin"></i> Loading properties...</div>}>
+          <PartnerPropertyList
+            properties={properties}
+            partnerSlug={partner.slug}
+            partnerName={partner.agencyName}
+            whatsappLink={partner.whatsappLink}
+          />
+        </Suspense>
       </main>
 
       <Footer />

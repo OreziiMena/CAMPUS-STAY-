@@ -288,31 +288,19 @@ export default function AmbassadorsTab({ ambassadors, onRefresh }: AmbassadorsTa
                   )}
 
                   {amb.status === "APPROVED" && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={updatingId === amb.id}
-                        onClick={() => handleStatusUpdate(amb.id, "APPROVED", 2000)}
-                        className="ambassador-btn-credit"
-                        title="Credit ₦2,000 commission for a successful booking"
-                      >
-                        <i className="fas fa-plus"></i> Credit +₦2,000 Comm
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={updatingId === amb.id || !amb.bankName || !amb.accountNumber}
-                        onClick={() => handleOpenPayoutModal(amb)}
-                        className="ambassador-btn-payout"
-                        title={
-                          !amb.bankName || !amb.accountNumber
-                            ? "Ambassador has not added bank details yet"
-                            : `Disburse payout to ${amb.accountName}`
-                        }
-                      >
-                        <i className="fas fa-paper-plane"></i> Disburse Payout
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      disabled={updatingId === amb.id || !amb.bankName || !amb.accountNumber}
+                      onClick={() => handleOpenPayoutModal(amb)}
+                      className="ambassador-btn-payout"
+                      title={
+                        !amb.bankName || !amb.accountNumber
+                          ? "Ambassador has not added bank details yet"
+                          : `Disburse payout to ${amb.accountName}`
+                      }
+                    >
+                      <i className="fas fa-paper-plane"></i> Disburse Payout
+                    </button>
                   )}
 
                   {amb.status !== "REJECTED" && (

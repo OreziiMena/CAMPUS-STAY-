@@ -11,6 +11,7 @@ import {
   getAmbassadorStatus,
   resolveAmbassadorBankAccount,
   saveAmbassadorBankDetails,
+  sendAmbassadorBankOTP,
 } from "@/app/actions/ambassador";
 import { getCurrentUser } from "@/app/actions/auth";
 import styles from "./ambassador.module.css";
@@ -61,6 +62,11 @@ export default function AmbassadorPage() {
   const [bankError, setBankError] = useState<string | null>(null);
   const [bankSuccess, setBankSuccess] = useState<string | null>(null);
   const [isEditingBank, setIsEditingBank] = useState(false);
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [bankOtpCode, setBankOtpCode] = useState("");
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [maskedOtpEmail, setMaskedOtpEmail] = useState("");
+  const [otpModalError, setOtpModalError] = useState<string | null>(null);
 
   useEffect(() => {
     const initUser = async () => {
@@ -229,7 +235,7 @@ export default function AmbassadorPage() {
     }
   };
 
-  const handleSaveBank = async () => {
+  const handleSaveBank = async (overrideOtp?: string) => {
     if (!statusResult?.id && !statusResult?.referralCode) return;
     if (!bankCode) {
       setBankError("Please select your bank.");
@@ -246,7 +252,10 @@ export default function AmbassadorPage() {
 
     setIsSavingBank(true);
     setBankError(null);
+    setOtpModalError(null);
     setBankSuccess(null);
+
+    const otp = overrideOtp !== undefined ? overrideOtp : (showOtpModal ? bankOtpCode : undefined);
 
     try {
       const res = await saveAmbassadorBankDetails({
@@ -255,11 +264,14 @@ export default function AmbassadorPage() {
         bankName,
         accountNumber,
         accountName,
+        otpCode: otp,
       });
 
       if (res.success) {
         setBankSuccess("Bank details verified & saved successfully!");
         setIsEditingBank(false);
+        setShowOtpModal(false);
+        setBankOtpCode("");
         setStatusResult((prev: any) => ({
           ...prev,
           bankCode,
@@ -267,13 +279,46 @@ export default function AmbassadorPage() {
           accountNumber,
           accountName,
         }));
+      } else if ((res as any).requiresOtp) {
+        setShowOtpModal(true);
+        if (otp) {
+          setOtpModalError(res.error || "Invalid verification code.");
+        } else {
+          await triggerSendOtp();
+        }
       } else {
-        setBankError(res.error || "Failed to save bank details.");
+        if (showOtpModal) {
+          setOtpModalError(res.error || "Failed to save bank details.");
+        } else {
+          setBankError(res.error || "Failed to save bank details.");
+        }
       }
     } catch (err: any) {
-      setBankError(err.message || "An unexpected error occurred while saving.");
+      if (showOtpModal) {
+        setOtpModalError(err.message || "An unexpected error occurred while saving.");
+      } else {
+        setBankError(err.message || "An unexpected error occurred while saving.");
+      }
     } finally {
       setIsSavingBank(false);
+    }
+  };
+
+  const triggerSendOtp = async () => {
+    if (!statusResult) return;
+    setIsSendingOtp(true);
+    setOtpModalError(null);
+    try {
+      const res = await sendAmbassadorBankOTP(statusResult.referralCode || statusResult.email);
+      if (res.success) {
+        if (res.maskedEmail) setMaskedOtpEmail(res.maskedEmail);
+      } else {
+        setOtpModalError(res.error || "Could not dispatch OTP code. Please try again.");
+      }
+    } catch (err: any) {
+      setOtpModalError(err.message || "Failed to dispatch verification code.");
+    } finally {
+      setIsSendingOtp(false);
     }
   };
 
@@ -901,7 +946,7 @@ export default function AmbassadorPage() {
                         <button
                           type="button"
                           disabled={isSavingBank || isResolvingBank || !accountName || accountNumber.length !== 10}
-                          onClick={handleSaveBank}
+                          onClick={() => handleSaveBank()}
                           className={styles.saveBankBtn}
                         >
                           {isSavingBank ? (
@@ -1013,6 +1058,80 @@ export default function AmbassadorPage() {
       </main>
 
       <Footer />
+
+      {/* Payout Bank Security OTP Modal */}
+      {showOtpModal && (
+        <div className={styles.modalOverlay} role="dialog" aria-modal="true">
+          <div className={styles.modalCard}>
+            <div className={styles.modalIcon}>
+              <i className="fas fa-shield-alt"></i>
+            </div>
+            <h3 className={styles.modalTitle}>Confirm Bank Update</h3>
+            <p className={styles.modalSub}>
+              To protect your commissions, we sent a 6-digit security code to{" "}
+              <strong>{maskedOtpEmail || "your registered email"}</strong>.
+            </p>
+
+            {otpModalError && (
+              <div className={`${styles.alertBox} ${styles.alertError}`} style={{ marginBottom: "16px" }}>
+                <i className="fas fa-exclamation-circle"></i>
+                <span>{otpModalError}</span>
+              </div>
+            )}
+
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="000000"
+              value={bankOtpCode}
+              onChange={(e) => setBankOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              className={styles.otpInput}
+              autoFocus
+            />
+
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.cancelBankBtn}
+                onClick={() => {
+                  setShowOtpModal(false);
+                  setBankOtpCode("");
+                  setOtpModalError(null);
+                }}
+                disabled={isSavingBank}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.saveBankBtn}
+                disabled={bankOtpCode.length !== 6 || isSavingBank}
+                onClick={() => handleSaveBank(bankOtpCode)}
+              >
+                {isSavingBank ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin"></i> Verifying...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-check"></i> Verify & Save
+                  </>
+                )}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className={styles.resendBtn}
+              disabled={isSendingOtp}
+              onClick={triggerSendOtp}
+            >
+              {isSendingOtp ? "Resending code..." : "Resend Security Code"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

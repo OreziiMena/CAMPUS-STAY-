@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useRef } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import styles from "./partner.module.css";
 
@@ -40,9 +41,40 @@ export default function PartnerPropertyList({
   partnerName,
   whatsappLink,
 }: PartnerPropertyListProps) {
+  const searchParams = useSearchParams();
   const [selectedCampus, setSelectedCampus] = useState<string>("ALL");
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [isInitialized, setIsInitialized] = useState<boolean>(false);
   const sectionRef = useRef<HTMLDivElement>(null);
+
+  // Restore filter and page from URL parameters or sessionStorage on reload
+  useEffect(() => {
+    const urlCampus = searchParams.get("campus");
+    const storedCampus =
+      typeof window !== "undefined"
+        ? sessionStorage.getItem(`partner_campus_${partnerSlug}`)
+        : null;
+    const initialCampus = urlCampus || storedCampus || "ALL";
+
+    if (CAMPUSES.some((c) => c.key === initialCampus)) {
+      setSelectedCampus(initialCampus);
+    }
+
+    const urlPage = parseInt(searchParams.get("page") || "", 10);
+    const storedPage =
+      typeof window !== "undefined"
+        ? parseInt(sessionStorage.getItem(`partner_page_${partnerSlug}`) || "", 10)
+        : NaN;
+    const initialPage =
+      !isNaN(urlPage) && urlPage > 0
+        ? urlPage
+        : !isNaN(storedPage) && storedPage > 0
+        ? storedPage
+        : 1;
+
+    setCurrentPage(initialPage);
+    setIsInitialized(true);
+  }, [searchParams, partnerSlug]);
 
   // Helper to match property with a campus key
   const matchesCampus = (property: Property, campusKey: string) => {
@@ -93,10 +125,43 @@ export default function PartnerPropertyList({
   const handleCampusChange = (campusKey: string) => {
     setSelectedCampus(campusKey);
     setCurrentPage(1);
+
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem(`partner_campus_${partnerSlug}`, campusKey);
+        sessionStorage.setItem(`partner_page_${partnerSlug}`, "1");
+        const url = new URL(window.location.href);
+        if (campusKey === "ALL") {
+          url.searchParams.delete("campus");
+        } else {
+          url.searchParams.set("campus", campusKey);
+        }
+        url.searchParams.delete("page");
+        window.history.replaceState(null, "", url.toString());
+      } catch (e) {
+        console.warn("Could not save campus filter to sessionStorage/URL", e);
+      }
+    }
   };
 
   const goToPage = (page: number) => {
     setCurrentPage(page);
+
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem(`partner_page_${partnerSlug}`, page.toString());
+        const url = new URL(window.location.href);
+        if (page > 1) {
+          url.searchParams.set("page", page.toString());
+        } else {
+          url.searchParams.delete("page");
+        }
+        window.history.replaceState(null, "", url.toString());
+      } catch (e) {
+        console.warn("Could not save page number to sessionStorage/URL", e);
+      }
+    }
+
     if (sectionRef.current) {
       sectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }

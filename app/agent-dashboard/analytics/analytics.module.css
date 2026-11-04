@@ -64,3 +64,18 @@
 .fullWidthCard {
   grid-column: 1 / -1;
 }
+
+@media (max-width: 640px) {
+  .chartWrapper300 {
+    height: 240px;
+    padding: 4px;
+  }
+  .chartWrapper350 {
+    height: 260px;
+    padding: 4px;
+  }
+  .exportBtn {
+    width: 100%;
+    margin-top: 10px;
+  }
+}

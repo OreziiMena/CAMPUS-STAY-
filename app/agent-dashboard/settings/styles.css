@@ -282,14 +282,14 @@
 
 @media (max-width: 768px) {
     .profile-layout {
-        margin: 20px auto;
-        padding: 0;
+        margin: 15px auto;
+        padding: 0 10px;
     }
     .tab-content {
-        padding: 20px 15px;
+        padding: 20px 14px;
     }
     .profile-header-card {
-        padding: 20px 15px;
+        padding: 20px 14px;
         gap: 15px;
     }
     .settings-dropdown {
@@ -298,10 +298,28 @@
     .profile-tabs {
         overflow-x: auto;
         white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
     }
     .danger-zone-card {
         flex-direction: column;
         align-items: flex-start;
+        gap: 12px;
+    }
+    .danger-zone-card button {
+        width: 100%;
+    }
+    .security-2fa-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+    .security-2fa-btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .region-select-wrapper {
+        width: 100%;
     }
 }
 

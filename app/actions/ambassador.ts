@@ -4,6 +4,8 @@ import prisma from "@/lib/prisma";
 import { getCurrentUser } from "./auth";
 import { logAuditEvent } from "@/lib/audit";
 import { sendEmail } from "@/lib/email";
+import { generateOTP, verifyOTP } from "./otp";
+import { escapeHtml } from "@/lib/email-sanitizer";
 
 export interface AmbassadorSubmitInput {
   fullName: string;
@@ -332,18 +334,60 @@ export async function resolveAmbassadorBankAccount(accountNumber: string, bankCo
 }
 
 /**
+ * Send an OTP verification code to the ambassador's registered email before changing bank details
+ */
+export async function sendAmbassadorBankOTP(identifier: string) {
+  try {
+    if (!identifier || !identifier.trim()) {
+      return { success: false, error: "Ambassador identifier is required." };
+    }
+    const query = identifier.trim().toLowerCase();
+    const existing = await prisma.ambassadorApplication.findFirst({
+      where: {
+        OR: [
+          { email: query },
+          { referralCode: query.toUpperCase() },
+        ],
+      },
+      select: { id: true, email: true, fullName: true },
+    });
+
+    if (!existing) {
+      return { success: false, error: "Ambassador record not found." };
+    }
+
+    const otpRes = await generateOTP(existing.email, "TWO_FACTOR_AUTH");
+    if (!otpRes.success) {
+      return { success: false, error: otpRes.error || "Failed to dispatch verification code." };
+    }
+
+    const [userPart, domain] = existing.email.split("@");
+    const maskedEmail = `${userPart.slice(0, 2)}***@${domain}`;
+
+    return {
+      success: true,
+      maskedEmail,
+      message: `A 6-digit security code has been sent to ${maskedEmail}.`,
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to send verification code." };
+  }
+}
+
+/**
  * Save ambassador bank details and generate Paystack transfer recipient
  */
 export async function saveAmbassadorBankDetails(data: {
   identifier: string;
   confirmEmail?: string;
+  otpCode?: string;
   bankCode: string;
   bankName: string;
   accountNumber: string;
   accountName: string;
 }) {
   try {
-    const { identifier, confirmEmail, bankCode, bankName, accountNumber, accountName } = data;
+    const { identifier, confirmEmail, otpCode, bankCode, bankName, accountNumber, accountName } = data;
     if (!identifier || !bankCode || !bankName || !accountNumber || !accountName) {
       return { success: false, error: "All bank fields and ambassador identifier are required." };
     }
@@ -362,7 +406,7 @@ export async function saveAmbassadorBankDetails(data: {
       return { success: false, error: "Ambassador record not found." };
     }
 
-    // Security check: Only allow authenticated owner or callers confirming the ambassador's registered email
+    // Security check: Only allow authenticated owner or callers confirming with email OTP
     const currentUser = await getCurrentUser();
     const isSessionOwner = !!(
       currentUser &&
@@ -372,13 +416,21 @@ export async function saveAmbassadorBankDetails(data: {
     );
 
     if (!isSessionOwner) {
-      const isEmailProvided = query === existing.email.toLowerCase() ||
-        (confirmEmail && confirmEmail.trim().toLowerCase() === existing.email.toLowerCase());
-
-      if (!isEmailProvided) {
+      const cleanOtp = (otpCode || "").trim();
+      if (!cleanOtp) {
         return {
           success: false,
-          error: "Verification required: Please enter your registered ambassador email address to update bank details.",
+          requiresOtp: true,
+          error: "Verification code required to update payout account. We sent a code to your registered email.",
+        };
+      }
+
+      const otpValid = await verifyOTP(existing.email, cleanOtp, "TWO_FACTOR_AUTH");
+      if (!otpValid.success) {
+        return {
+          success: false,
+          requiresOtp: true,
+          error: otpValid.error || "Invalid or expired verification code.",
         };
       }
     }
@@ -440,6 +492,37 @@ export async function saveAmbassadorBankDetails(data: {
       details: `Ambassador updated payout bank details to ${bankName} (${accountName}).`,
       metadata: { bankName, bankCode, accountName, recipientCode },
     });
+
+    // Dispatch security alert email to ambassador
+    try {
+      const maskedAcc = `${accountNumber.substring(0, 3)}****${accountNumber.substring(7)}`;
+      await sendEmail({
+        to: existing.email,
+        subject: "Security Alert: Payout Bank Account Updated - Campus Tent Ambassador",
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1e293b;">
+            <div style="background-color: #02351c; padding: 18px; border-radius: 8px; text-align: center; margin-bottom: 20px;">
+              <h2 style="color: #ffffff; margin: 0; font-size: 20px;">Campus Tent Security Alert</h2>
+            </div>
+            <p style="font-size: 15px; margin-top: 0;">Hi <strong>${escapeHtml(existing.fullName)}</strong>,</p>
+            <p style="font-size: 14px; line-height: 1.6; color: #475569;">
+              Your ambassador commission payout bank account was just updated on Campus Tent.
+            </p>
+            <div style="background-color: #f8fafc; border-left: 4px solid #059669; padding: 14px 16px; margin: 18px 0; border-radius: 4px;">
+              <p style="margin: 0 0 6px 0; font-size: 12px; color: #64748b; text-transform: uppercase;">Updated Bank Details:</p>
+              <p style="margin: 0; font-size: 14px; font-weight: 600; color: #0f172a;">
+                ${escapeHtml(bankName)} &bull; ${maskedAcc} (${escapeHtml(accountName)})
+              </p>
+            </div>
+            <p style="color: #dc2626; font-size: 13px; line-height: 1.5;">
+              If you did not authorize this change, please contact us immediately at <a href="mailto:support@campustent.com" style="color: #dc2626; font-weight: bold;">support@campustent.com</a>.
+            </p>
+          </div>
+        `,
+      });
+    } catch (emailErr) {
+      console.warn("Could not dispatch ambassador bank security email:", emailErr);
+    }
 
     return {
       success: true,

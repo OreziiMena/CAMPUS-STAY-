@@ -326,15 +326,20 @@
 }
 
 @media (max-width: 768px) {
+    .back-link {
+        position: static;
+        margin: 10px 0;
+        padding: 6px 0;
+    }
     .profile-layout {
-        margin: 20px auto;
-        padding: 0;
+        margin: 15px auto;
+        padding: 0 10px;
     }
     .tab-content {
-        padding: 20px 15px;
+        padding: 20px 14px;
     }
     .profile-header-card {
-        padding: 20px 15px;
+        padding: 20px 14px;
         gap: 15px;
         flex-direction: column;
         align-items: center;
@@ -345,10 +350,16 @@
     }
 
     .profile-tabs {
-        justify-content: center;
+        justify-content: flex-start;
         overflow-x: auto;
         white-space: nowrap;
         -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
+    }
+
+    .primary-btn {
+        width: 100%;
+        text-align: center;
     }
 }
 
