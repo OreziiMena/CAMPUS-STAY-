@@ -2811,16 +2811,17 @@ body {
 
 /* Partner Return Bar */
 .partner-return-bar {
-  background: linear-gradient(135deg, #022b17 0%, #073b24 100%);
-  border-bottom: 2px solid #fbbf24;
-  padding: 12px 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 10px 16px;
+  margin-bottom: 18px;
   width: 100%;
   box-sizing: border-box;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 }
 
 .partner-return-container {
-  max-width: 1200px;
-  margin: 0 auto;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2829,23 +2830,31 @@ body {
 }
 
 .partner-return-link {
-  color: #ffffff;
+  color: #02351c;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 8px 14px;
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   transition: all 0.2s ease;
 }
 
 .partner-return-link i {
-  color: #fbbf24;
+  color: #059669;
+  font-size: 0.85rem;
   transition: transform 0.2s ease;
 }
 
 .partner-return-link:hover {
-  color: #fef08a;
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #022b17;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.12);
 }
 
 .partner-return-link:hover i {
@@ -2855,18 +2864,34 @@ body {
 .partner-return-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
   color: #92400e;
   border: 1px solid #f59e0b;
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
 }
 
 .partner-return-badge i {
   color: #b45309;
+}
+
+@media (max-width: 640px) {
+  .partner-return-bar {
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+  }
+
+  .partner-return-link {
+    font-size: 0.82rem;
+    padding: 7px 12px;
+    width: 100%;
+    justify-content: flex-start;
+    box-sizing: border-box;
+  }
 }
 
 

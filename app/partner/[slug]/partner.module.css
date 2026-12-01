@@ -555,6 +555,16 @@
   transform: translateY(-1px);
 }
 
+.cardBtnDisabled,
+.cardBtnDisabled:hover {
+  background: #e2e8f0;
+  color: #64748b;
+  border: 1px solid #cbd5e1;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 /* Empty State */
 .emptyCard {
   background: #ffffff;
@@ -808,17 +818,28 @@
   transition: all 0.2s ease;
 }
 
-.campusTabBtn:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #0f172a;
+.campusTabBtn:not(.campusTabBtnActive):hover {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #073b24;
 }
 
-.campusTabBtnActive {
+.campusTabBtn:not(.campusTabBtnActive):hover .tabCountBadge {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.campusTabBtnActive,
+.campusTabBtnActive:hover {
   background: #073b24;
   border-color: #073b24;
-  color: #ffffff !important;
+  color: #ffffff;
   box-shadow: 0 4px 12px rgba(7, 59, 36, 0.2);
+}
+
+.campusTabBtnActive:hover {
+  background: #052e1c;
+  border-color: #052e1c;
 }
 
 .tabCountBadge {

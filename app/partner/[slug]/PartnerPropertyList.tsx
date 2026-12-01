@@ -315,12 +315,23 @@ export default function PartnerPropertyList({
                     </p>
 
                     {/* Customized Partner Details Link */}
-                    <Link
-                      href={`/apartment-details?id=${property.id}&partner=${partnerSlug}`}
-                      className={styles.cardBtn}
-                    >
-                      View Details
-                    </Link>
+                    {property.isAvailable ? (
+                      <Link
+                        href={`/apartment-details?id=${property.id}&partner=${partnerSlug}`}
+                        className={styles.cardBtn}
+                      >
+                        View Details
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className={`${styles.cardBtn} ${styles.cardBtnDisabled}`}
+                        aria-disabled="true"
+                      >
+                        Unavailable
+                      </button>
+                    )}
                   </div>
                 </div>
               );

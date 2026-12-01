@@ -111,9 +111,6 @@ export default async function PartnerPage({ params }: PageProps) {
               <i className="fas fa-bolt"></i> Fast Availability Verification
             </div>
             <div className={styles.highlightPill}>
-              <i className="fas fa-map-marker-alt"></i> Iterigbi &bull; FUPRE &bull; Effurun
-            </div>
-            <div className={styles.highlightPill}>
               <i className="fas fa-shield-alt"></i> Zero Agent Wahala Guarantee
             </div>
           </div>
