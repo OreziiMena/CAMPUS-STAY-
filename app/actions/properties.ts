@@ -109,7 +109,14 @@ export async function getProperties(filterParam?: string | {
 
     // 0. 30-Minute Status Filter:
     // Available properties are always shown.
-    // If marked unavailable/taken, keep visible on Explore for 30 mins, then auto-remove.
+    // If marked unavailable/taken, keep visible on Explore for 30 mins, then auto-remove
+    // (except designated showcase listings that stay visible with disabled buttons).
+    const PERSISTENT_UNAVAILABLE_EXPLORE_IDS = [
+      "0d67a59c-9047-44ca-9eb0-7f85e13152de", // Daniel Agbuza - Apartment for rent
+      "94a622f4-2e5e-48cd-97c5-3d5c04cbdd6e", // Daniel Agbuza - SharpBedsitter
+      "2d5fd0b9-0cd8-4871-874f-ae7fa0a5abda", // Daniel Agbuza - Bedsitter
+      "7aed99fc-7fb3-48b1-a1da-595470d04c3e", // Dafemuobor vera - Pop bedsitter
+    ];
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
     andConditions.push({
       OR: [
@@ -117,6 +124,10 @@ export async function getProperties(filterParam?: string | {
         {
           isAvailable: false,
           statusChangedAt: { gte: thirtyMinutesAgo },
+        },
+        {
+          id: { in: PERSISTENT_UNAVAILABLE_EXPLORE_IDS },
+          isAvailable: false,
         },
       ],
     });

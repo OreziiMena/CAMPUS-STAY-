@@ -1808,6 +1808,18 @@ body.dark-mode .explore-rent-fee-badge {
     background: rgb(1, 38, 20);
 }
 
+.view-btn.explore-view-details-btn-disabled,
+.view-btn.explore-view-details-btn-disabled:hover {
+    width: 100%;
+    box-sizing: border-box;
+    background: #e2e8f0;
+    color: #64748b;
+    border: 1px solid #cbd5e1;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
 .explore-pagination-wrapper {
     display: flex;
     justify-content: center;

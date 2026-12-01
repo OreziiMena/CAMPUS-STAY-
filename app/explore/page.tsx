@@ -562,12 +562,23 @@ export default function Explore() {
                       </div>
 
                       <div>
-                        <Link 
-                          href={`/apartment-details?id=${property.id}`} 
-                          className="view-btn explore-view-details-btn"
-                        >
-                          View Details
-                        </Link>
+                        {property.isAvailable ? (
+                          <Link 
+                            href={`/apartment-details?id=${property.id}`} 
+                            className="view-btn explore-view-details-btn"
+                          >
+                            View Details
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            className="view-btn explore-view-details-btn explore-view-details-btn-disabled"
+                            aria-disabled="true"
+                          >
+                            Unavailable
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
