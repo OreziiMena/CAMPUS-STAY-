@@ -52,6 +52,10 @@ import { ToastProvider } from "@/components/ToastProvider";
 import InstallPrompt from "@/components/InstallPrompt";
 import Script from "next/script";
 
+// Cloudflare publishes this site identifier in the browser beacon.
+const cloudflareWebAnalyticsToken =
+  process.env.NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN?.trim() ||
+  (process.env.VERCEL_ENV === "production" ? "2768b094289c4e43a86a1c279b6a918a" : undefined);
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_ID || "G-P554J4HTVD";
 
 export default function RootLayout({
@@ -149,6 +153,15 @@ export default function RootLayout({
       </head>
       <body>
         {/* Google Analytics 4 (GA4) */}
+        {cloudflareWebAnalyticsToken && (
+          <Script
+            id="cloudflare-web-analytics"
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            type="module"
+            strategy="afterInteractive"
+            data-cf-beacon={JSON.stringify({ token: cloudflareWebAnalyticsToken, spa: true })}
+          />
+        )}
         {GA_MEASUREMENT_ID && (
           <>
             <Script

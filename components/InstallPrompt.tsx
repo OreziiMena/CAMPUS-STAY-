@@ -68,7 +68,7 @@ export default function InstallPrompt() {
         }
         .pwa-prompt-banner {
           position: fixed;
-          bottom: 20px;
+          bottom: calc(20px + var(--mobile-nav-height, 0px));
           left: 50%;
           transform: translateX(-50%);
           width: calc(100% - 32px);

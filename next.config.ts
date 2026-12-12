@@ -3,12 +3,12 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 const cspHeader = `
   default-src 'self';
-  script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.pusher.com https://apis.google.com https://cdnjs.cloudflare.com https://www.googletagmanager.com https://js.paystack.co;
+  script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.pusher.com https://apis.google.com https://cdnjs.cloudflare.com https://www.googletagmanager.com https://js.paystack.co https://static.cloudflareinsights.com/beacon.min.js;
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com;
   font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:;
   img-src 'self' data: blob: https: http:;
   media-src 'self' data: blob: https:;
-  connect-src 'self' https://*.pusher.com wss://*.pusher.com https://api.resend.com https://*.r2.cloudflarestorage.com https://*.upstash.io https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://api.paystack.co https://checkout.paystack.com https://*.ingest.sentry.io https://*.sentry.io;
+  connect-src 'self' https://*.pusher.com wss://*.pusher.com https://api.resend.com https://*.r2.cloudflarestorage.com https://*.upstash.io https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://api.paystack.co https://checkout.paystack.com https://*.ingest.sentry.io https://*.sentry.io https://cloudflareinsights.com;
   frame-src 'self' https://checkout.paystack.com https://js.paystack.co;
   frame-ancestors 'none';
   base-uri 'self';

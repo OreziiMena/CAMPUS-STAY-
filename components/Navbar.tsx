@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,11 +13,11 @@ export default function Navbar() {
   const [user, setUser] = useState<any>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const moreMenu = useRef<HTMLDialogElement>(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
-    setIsMobileMenuOpen(false);
+    moreMenu.current?.close();
     setIsProfileDropdownOpen(false);
     const checkUser = async () => {
       try {
@@ -57,11 +57,17 @@ export default function Navbar() {
     return () => document.removeEventListener("click", handleDocumentClick);
   }, []);
 
-  const toggleMobileMenu = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
+  useEffect(() => {
+    const mobileBreakpoint = window.matchMedia("(max-width: 1024px)");
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (!event.matches) moreMenu.current?.close();
+    };
+    mobileBreakpoint.addEventListener("change", closeOnDesktop);
+    return () => mobileBreakpoint.removeEventListener("change", closeOnDesktop);
+  }, []);
 
   const handleLogout = async () => {
+    moreMenu.current?.close();
     await logoutUser();
     setUser(null);
     router.push("/");
@@ -74,18 +80,38 @@ export default function Navbar() {
     return pathname.startsWith(path) ? "active" : "";
   };
 
+  const mobileTabs = [
+    { href: "/", label: "Explore", icon: "fa-regular fa-compass", active: pathname === "/" || pathname === "/explore" },
+    { href: "/roommates", label: "Roommates", icon: "fa-solid fa-user-group", active: pathname === "/roommates" },
+  ];
+  if (user) {
+    mobileTabs.push({ href: "/chat", label: "Chat", icon: "fa-regular fa-comment", active: pathname === "/chat" });
+  }
+
+  const moreLinks = [
+    { href: "/landing", label: "Home" },
+    { href: "/about", label: "About" },
+    { href: "/support", label: "Support" },
+    { href: "/ambassador", label: "Ambassadors" },
+  ];
+  if (user) {
+    const dashboard = user.role === "ADMIN" ? "/admin-dashboard" : user.role === "AGENT" ? "/agent-dashboard" : "/student-dashboard";
+    moreLinks.push({ href: dashboard, label: user.role === "ADMIN" ? "Admin portal" : "Dashboard" });
+    if (user.role !== "ADMIN") {
+      moreLinks.push(
+        { href: dashboard + "/profile", label: "Profile" },
+        { href: dashboard + "/settings", label: "Settings" },
+      );
+    }
+  } else if (!isAuthChecking) {
+    moreLinks.push({ href: "/auth/rolepick", label: "Get started" });
+  }
+
   return (
     <>
-      {/* Backdrop overlay for mobile drawer */}
-      <div 
-        className={`${styles.drawerOverlay} ${isMobileMenuOpen ? styles.drawerOverlayActive : ""}`} 
-        onClick={() => setIsMobileMenuOpen(false)}
-        aria-hidden="true"
-      />
-
-      <nav className="sticky-top">
+      <nav className="sticky-top" aria-label="Main navigation">
         <div className="brand">
-          <Link href="/" className={styles.brandLink} onClick={() => setIsMobileMenuOpen(false)}>
+          <Link href="/" className={styles.brandLink}>
             <Image 
               src="/Assets/CAMPUS STAY LOGO.png" 
               alt="logo" 
@@ -98,14 +124,14 @@ export default function Navbar() {
           </Link>
         </div>
         
-        <div className={`navlinks ${isMobileMenuOpen ? "active" : ""}`}>
+        <div className={"navlinks " + styles.desktopLinks}>
           <ul>
-            <li><Link className={isActive("/landing")} href="/landing" onClick={() => setIsMobileMenuOpen(false)}>Home</Link></li>
-            <li><Link className={isActive("/about")} href="/about" onClick={() => setIsMobileMenuOpen(false)}>About</Link></li>
-            <li><Link className={isActive("/")} href="/" onClick={() => setIsMobileMenuOpen(false)}>Find Apartment</Link></li> 
-            <li><Link className={isActive("/roommates")} href="/roommates" onClick={() => setIsMobileMenuOpen(false)}>Find Roommate</Link></li>
-            <li><Link className={isActive("/support")} href="/support" onClick={() => setIsMobileMenuOpen(false)}>Support</Link></li>
-            <li><Link className={isActive("/ambassador")} href="/ambassador" onClick={() => setIsMobileMenuOpen(false)}>Ambassadors</Link></li>
+            <li><Link className={isActive("/landing")} href="/landing">Home</Link></li>
+            <li><Link className={isActive("/about")} href="/about">About</Link></li>
+            <li><Link className={isActive("/")} href="/">Find Apartment</Link></li>
+            <li><Link className={isActive("/roommates")} href="/roommates">Find Roommate</Link></li>
+            <li><Link className={isActive("/support")} href="/support">Support</Link></li>
+            <li><Link className={isActive("/ambassador")} href="/ambassador">Ambassadors</Link></li>
           </ul>
           <div className={styles.userDropdownWrapper}>
             {user ? (
@@ -137,10 +163,10 @@ export default function Navbar() {
                 </div>
 
                 <div className={`explore-dropdown-menu ${isProfileDropdownOpen ? "active" : ""}`} onClick={(e) => e.stopPropagation()}>
-                  <Link href={user.role === "AGENT" ? "/agent-dashboard/profile" : (user.role === "ADMIN" ? "/admin-dashboard" : "/student-dashboard/profile")} className="explore-dropdown-item" onClick={() => setIsMobileMenuOpen(false)}>
+                  <Link href={user.role === "AGENT" ? "/agent-dashboard/profile" : (user.role === "ADMIN" ? "/admin-dashboard" : "/student-dashboard/profile")} className="explore-dropdown-item">
                     <i className={`fas fa-user ${styles.icon16}`}></i> PROFILE
                   </Link>
-                   <Link href="/chat" className={`explore-dropdown-item ${styles.chatDropdownLink}`} onClick={() => setIsMobileMenuOpen(false)}>
+                   <Link href="/chat" className={`explore-dropdown-item ${styles.chatDropdownLink}`}>
                     <span className={styles.chatLabelWrap}>
                       <i className={`fas fa-comments ${styles.icon16}`}></i> INBOX CHAT
                     </span>
@@ -151,21 +177,21 @@ export default function Navbar() {
                     )}
                   </Link>
                   {user.role === "ADMIN" && (
-                    <Link href="/admin-dashboard" className="explore-dropdown-item" onClick={() => setIsMobileMenuOpen(false)}>
+                    <Link href="/admin-dashboard" className="explore-dropdown-item">
                       <i className={`fas fa-th-large ${styles.icon16}`}></i> ADMIN PORTAL
                     </Link>
                   )}
                   {user.role === "AGENT" && (
-                    <Link href="/agent-dashboard" className="explore-dropdown-item" onClick={() => setIsMobileMenuOpen(false)}>
+                    <Link href="/agent-dashboard" className="explore-dropdown-item">
                       <i className={`fas fa-th-large ${styles.icon16}`}></i> DASHBOARD
                     </Link>
                   )}
                   {user.role === "STUDENT" && (
-                    <Link href="/student-dashboard" className="explore-dropdown-item" onClick={() => setIsMobileMenuOpen(false)}>
+                    <Link href="/student-dashboard" className="explore-dropdown-item">
                       <i className={`fas fa-th-large ${styles.icon16}`}></i> DASHBOARD
                     </Link>
                   )}
-                  <Link href={user.role === "AGENT" ? "/agent-dashboard/settings" : "/student-dashboard/settings"} className="explore-dropdown-item" onClick={() => setIsMobileMenuOpen(false)}>
+                  <Link href={user.role === "AGENT" ? "/agent-dashboard/settings" : "/student-dashboard/settings"} className="explore-dropdown-item">
                     <i className={`fas fa-cog ${styles.icon16}`}></i> SETTINGS
                   </Link>
                   <div className="explore-dropdown-divider"></div>
@@ -181,21 +207,53 @@ export default function Navbar() {
               <div className={`nav-auth-group ${styles.authGroup} ${styles.authGroupPlaceholder}`}></div>
             ) : (
               <div className={`nav-auth-group ${styles.authGroup}`}>
-                <Link href="/auth/rolepick" className={`start-btn nav-btn ${styles.authBtnLink}`} onClick={() => setIsMobileMenuOpen(false)}>Get started</Link>
+                <Link href="/auth/rolepick" className={`start-btn nav-btn ${styles.authBtnLink}`}>Get started</Link>
               </div>
             )}
           </div>
         </div>
         
-        <button 
-          className="mobilebtn" 
-          onClick={toggleMobileMenu}
-          aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-          aria-expanded={isMobileMenuOpen}
-        >
-          <i className={`fas ${isMobileMenuOpen ? "fa-times" : "fa-bars"}`}></i>
+      </nav>
+      <nav className={styles.bottomNav} aria-label="Mobile navigation">
+        {mobileTabs.map(({ href, label, icon, active }) => (
+          <Link key={href} href={href} className={styles.tab} aria-current={active ? "page" : undefined}>
+            <span className={styles.tabIcon}>
+              <i className={icon} aria-hidden="true" />
+              {href === "/chat" && unreadCount > 0 && (
+                <span className={styles.tabBadge} aria-label={unreadCount + " unread messages"}>{unreadCount > 99 ? "99+" : unreadCount}</span>
+              )}
+            </span>
+            {label}
+          </Link>
+        ))}
+        <button type="button" className={styles.tab} aria-haspopup="dialog" onClick={() => moreMenu.current?.showModal()}>
+          <span className={styles.tabIcon}><i className="fa-solid fa-ellipsis" aria-hidden="true" /></span>
+          More
         </button>
       </nav>
+      <dialog
+        ref={moreMenu}
+        className={styles.moreMenu}
+        aria-labelledby="mobile-menu-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) moreMenu.current?.close();
+        }}
+      >
+        <div className={styles.sheet}>
+          <div className={styles.sheetHeader}>
+            <h2 id="mobile-menu-title">More</h2>
+            <button type="button" aria-label="Close menu" onClick={() => moreMenu.current?.close()}>
+              <i className="fa-solid fa-xmark" aria-hidden="true" />
+            </button>
+          </div>
+          {moreLinks.map(({ href, label }) => (
+            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} onClick={() => moreMenu.current?.close()}>
+              {label}
+            </Link>
+          ))}
+          {user && <button type="button" onClick={handleLogout}>Log out</button>}
+        </div>
+      </dialog>
     </>
   );
 }

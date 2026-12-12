@@ -12,12 +12,12 @@
   display: flex;
   position: fixed;
   top: var(--chat-nav-h);
-  bottom: 0;
+  bottom: var(--mobile-nav-height, 0px);
   left: 0;
   right: 0;
   height: calc(100vh - var(--chat-nav-h));
   height: calc(100dvh - var(--chat-nav-h));
-  height: var(--chat-container-height, calc(100dvh - var(--chat-nav-h)));
+  height: calc(var(--chat-container-height, calc(100dvh - var(--chat-nav-h))) - var(--mobile-nav-height, 0px));
   background-color: #f4f7f6;
   font-family: 'Poppins', sans-serif;
   overflow: hidden;
@@ -444,10 +444,10 @@
   .chat-container {
     position: fixed !important;
     top: var(--chat-nav-h) !important;
-    bottom: 0 !important;
+    bottom: var(--mobile-nav-height, 0px) !important;
     left: 0 !important;
     right: 0 !important;
-    height: var(--chat-container-height, calc(100dvh - var(--chat-nav-h))) !important;
+    height: calc(var(--chat-container-height, calc(100dvh - var(--chat-nav-h))) - var(--mobile-nav-height, 0px)) !important;
     max-height: 100dvh !important;
   }
 

@@ -116,7 +116,6 @@ function ChatContent() {
         const availableHeight = viewport.height - navHeight;
         
         chatContainer.style.setProperty("--chat-container-height", `${availableHeight}px`);
-        chatContainer.style.height = `${availableHeight}px`;
         
         // Offset for top panning (keep navbar at the top of the viewport)
         if (viewport.offsetTop > 0) {
@@ -140,7 +139,6 @@ function ChatContent() {
       // Reset styles on unmount
       const chatContainer = document.querySelector(".chat-container") as HTMLElement;
       if (chatContainer) {
-        chatContainer.style.height = "";
         chatContainer.style.top = "";
         chatContainer.style.removeProperty("--chat-container-height");
       }
