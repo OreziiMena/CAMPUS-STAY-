@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useLayoutEffect, useState, useRef } from "react";
 
 interface ChatInputProps {
   onSendMessage: (text: string) => Promise<boolean | void> | boolean | void;
@@ -15,9 +15,17 @@ export default function ChatInput({
 }: ChatInputProps) {
   const [text, setText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const pending = useRef(false);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+
+    input.style.height = "auto";
+    input.style.height = `${input.scrollHeight + 2}px`;
+  }, [text]);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,19 +51,31 @@ export default function ChatInput({
 
   return (
     <form onSubmit={handleSubmit} className="chat-input-bar">
-      <input
+      <textarea
         ref={inputRef}
-        type="text"
+        rows={1}
         aria-label="Message"
         placeholder={placeholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing &&
+            event.keyCode !== 229 &&
+            window.matchMedia("(pointer: fine)").matches
+          ) {
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
+          }
+        }}
         disabled={disabled}
         autoComplete="off"
         autoCorrect="on"
         autoCapitalize="sentences"
         spellCheck={true}
-        enterKeyHint="send"
+        enterKeyHint="enter"
         className="chat-text-input"
         maxLength={2000}
       />
@@ -65,7 +85,7 @@ export default function ChatInput({
         disabled={isSendDisabled}
         aria-label="Send message"
         title="Send message"
-        onPointerDown={(event) => {
+        onMouseDown={(event) => {
           if (document.activeElement === inputRef.current) event.preventDefault();
         }}
       >
