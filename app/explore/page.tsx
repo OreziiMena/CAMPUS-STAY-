@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { getProperties } from "@/app/actions/properties";
 import { getCurrentUser } from "@/app/actions/auth";
@@ -41,7 +41,8 @@ export default function Explore() {
   const [searchQuery, setSearchQuery] = useState("");
   const [properties, setProperties] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showSafetyTip, setShowSafetyTip] = useState(true);
+  const [showSafetyTip, setShowSafetyTip] = useState(false);
+  const firstSafetyTipDisplay = useRef<boolean | null>(null);
   const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
 
   // Advanced Filters State
@@ -62,6 +63,19 @@ export default function Explore() {
   const LIMIT = 9;
 
   useEffect(() => {
+    if (firstSafetyTipDisplay.current === null) {
+      const storageKey = "cs_explore_safety_tip_seen";
+      try {
+        firstSafetyTipDisplay.current = !localStorage.getItem(storageKey);
+        if (firstSafetyTipDisplay.current) localStorage.setItem(storageKey, "true");
+      } catch {
+        firstSafetyTipDisplay.current ??= true;
+      }
+    }
+
+    if (!firstSafetyTipDisplay.current) return;
+
+    setShowSafetyTip(true);
     const timer = setTimeout(() => {
       setShowSafetyTip(false);
     }, 15000);
@@ -699,7 +713,7 @@ export default function Explore() {
             
             @media (max-width: 576px) {
               .safety-tip-card {
-                bottom: 12px;
+                bottom: calc(12px + var(--mobile-nav-height, 0px));
                 right: 12px;
                 width: calc(100% - 24px);
                 max-width: 300px;

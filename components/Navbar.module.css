@@ -20,8 +20,8 @@
   align-items: center;
 }
 
-.profileDropdownTrigger {
-  cursor: pointer;
+.header .desktopLinks {
+  margin-inline: auto 24px;
 }
 
 .profileName {
@@ -66,6 +66,9 @@
 
 .profileInfoWrap {
   position: relative;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .unreadDot {
@@ -123,8 +126,27 @@
 }
 
 @media (max-width: 1024px) {
-  .desktopLinks {
+  .header .desktopLinks {
     display: none;
+  }
+
+  .header {
+    gap: 8px;
+    z-index: 1001;
+  }
+
+  .header .profileNameWrap {
+    display: none;
+  }
+
+  .header .profileInfoWrap {
+    min-height: 44px;
+  }
+
+  .header .authBtnLink {
+    padding: 9px 13px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 
   :global(body):has(.bottomNav) {
@@ -139,12 +161,13 @@
     --menu-active: #02351c;
     --menu-highlight: #e0f1e5;
     --menu-border: #dce5df;
-    top: auto;
-    right: 0;
-    bottom: 0;
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
     height: var(--mobile-nav-height);
     padding: 0 max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
     background: var(--menu-bg);
+    box-shadow: 0 16px var(--menu-bg);
     border-top: 1px solid var(--menu-border);
     animation: none;
   }
@@ -199,59 +222,79 @@
   .moreMenu[open] {
     display: block;
     position: fixed;
-    inset: auto 0 0;
-    width: min(100%, 480px);
+    inset: auto 12px calc(var(--mobile-nav-height) + 8px);
+    width: min(calc(100% - 24px), 420px);
     max-width: none;
-    max-height: 85dvh;
+    max-height: min(220px, 42dvh);
     margin: 0 auto;
-    border: 0;
-    border-radius: 22px 22px 0 0;
+    border: 1px solid var(--menu-border, #dce5df);
+    border-radius: 18px;
     background: var(--menu-bg, #fff);
     color: var(--menu-text, #33423a);
+    box-shadow: 0 8px 28px rgb(2 53 28 / 20%);
   }
 
   .moreMenu::backdrop {
-    background: rgb(0 0 0 / 45%);
+    background: rgb(0 0 0 / 28%);
   }
 
   .sheet {
-    padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
+    padding: 8px 12px 12px;
   }
 
   .sheetHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
+    margin: 0 0 4px 4px;
   }
 
   .sheetHeader h2 {
-    font-size: 20px;
+    font-size: 17px;
   }
 
-  .sheet a,
-  .sheet button {
+  .moreLinks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .moreLinks a,
+  .sheetHeader button {
     display: flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 8px;
     border: 0;
-    border-radius: 8px;
-    background: transparent;
+    border-radius: 10px;
+    background: var(--menu-highlight, #edf7f0);
     color: inherit;
-    font-size: 14px;
+    font-size: 13px;
     text-decoration: none;
     cursor: pointer;
+  }
+
+  .moreLinks a {
+    gap: 7px;
+    font-weight: 600;
+  }
+
+  .moreLinks i {
+    flex: 0 0 18px;
+    color: var(--menu-active, #02351c);
+    text-align: center;
   }
 
   .sheetHeader button {
     justify-content: center;
     min-width: 44px;
+    background: transparent;
     font-size: 18px;
   }
 
   .sheet a[aria-current="page"] {
-    font-weight: 700;
+    outline: 1px solid var(--menu-active, #02351c);
+    outline-offset: -1px;
   }
 
   :global(body.dark-mode) .bottomNav,

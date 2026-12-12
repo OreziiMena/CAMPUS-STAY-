@@ -7,11 +7,22 @@ import { getCurrentUser, logoutUser } from "@/app/actions/auth";
 import { getUnreadMessagesCount } from "@/app/actions/chat";
 import styles from "./Navbar.module.css";
 
+type NavbarUser = Awaited<ReturnType<typeof getCurrentUser>>;
+
+// Pages mount their own Navbar. Reuse the last auth result while the next page checks it.
+let lastNavbarUser: NavbarUser | undefined;
+
+const moreLinks = [
+  { href: "/about", label: "About", icon: "fa-circle-info" },
+  { href: "/support", label: "Support", icon: "fa-headset" },
+  { href: "/landing", label: "Home", icon: "fa-house" },
+  { href: "/ambassador", label: "Ambassadors", icon: "fa-bullhorn" },
+];
+
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<any>(null);
-  const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [user, setUser] = useState(() => lastNavbarUser);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const moreMenu = useRef<HTMLDialogElement>(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -19,15 +30,20 @@ export default function Navbar() {
   useEffect(() => {
     moreMenu.current?.close();
     setIsProfileDropdownOpen(false);
+    let current = true;
     const checkUser = async () => {
       try {
         const currentUser = await getCurrentUser();
-        setUser(currentUser);
-      } finally {
-        setIsAuthChecking(false);
+        if (current) {
+          lastNavbarUser = currentUser;
+          setUser(currentUser);
+        }
+      } catch {
+        if (current) setUser(lastNavbarUser ?? null);
       }
     };
-    checkUser();
+    void checkUser();
+    return () => { current = false; };
   }, [pathname]);
 
   useEffect(() => {
@@ -67,9 +83,10 @@ export default function Navbar() {
   }, []);
 
   const handleLogout = async () => {
-    moreMenu.current?.close();
     await logoutUser();
+    lastNavbarUser = null;
     setUser(null);
+    setIsProfileDropdownOpen(false);
     router.push("/");
   };
 
@@ -88,28 +105,9 @@ export default function Navbar() {
     mobileTabs.push({ href: "/chat", label: "Chat", icon: "fa-regular fa-comment", active: pathname === "/chat" });
   }
 
-  const moreLinks = [
-    { href: "/landing", label: "Home" },
-    { href: "/about", label: "About" },
-    { href: "/support", label: "Support" },
-    { href: "/ambassador", label: "Ambassadors" },
-  ];
-  if (user) {
-    const dashboard = user.role === "ADMIN" ? "/admin-dashboard" : user.role === "AGENT" ? "/agent-dashboard" : "/student-dashboard";
-    moreLinks.push({ href: dashboard, label: user.role === "ADMIN" ? "Admin portal" : "Dashboard" });
-    if (user.role !== "ADMIN") {
-      moreLinks.push(
-        { href: dashboard + "/profile", label: "Profile" },
-        { href: dashboard + "/settings", label: "Settings" },
-      );
-    }
-  } else if (!isAuthChecking) {
-    moreLinks.push({ href: "/auth/rolepick", label: "Get started" });
-  }
-
   return (
     <>
-      <nav className="sticky-top" aria-label="Main navigation">
+      <nav className={`sticky-top ${styles.header}`} aria-label="Main navigation">
         <div className="brand">
           <Link href="/" className={styles.brandLink}>
             <Image 
@@ -133,84 +131,88 @@ export default function Navbar() {
             <li><Link className={isActive("/support")} href="/support">Support</Link></li>
             <li><Link className={isActive("/ambassador")} href="/ambassador">Ambassadors</Link></li>
           </ul>
-          <div className={styles.userDropdownWrapper}>
-            {user ? (
-              <div 
-                className={`explore-profile-dropdown ${styles.profileDropdownTrigger}`} 
-                onClick={(e) => {
-                  setIsProfileDropdownOpen(!isProfileDropdownOpen);
-                  e.stopPropagation();
+        </div>
+        <div className={styles.userDropdownWrapper}>
+          {user ? (
+            <div className="explore-profile-dropdown">
+              <button
+                type="button"
+                className={`explore-profile-info ${styles.profileInfoWrap}`}
+                aria-label="Account"
+                aria-expanded={isProfileDropdownOpen}
+                onClick={() => setIsProfileDropdownOpen((open) => !open)}
+              >
+                <img
+                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || "Student")}&background=02351c&color=fff`}
+                  alt="Profile"
+                  className="explore-profile-pic"
+                />
+                {unreadCount > 0 && (
+                  <span className={styles.unreadDot}></span>
+                )}
+                <span className={`explore-profile-name ${styles.profileName} ${styles.profileNameWrap}`}>
+                  {user.name ? user.name.split(" ")[0] : "Student"}
+                  {((user.role === "AGENT" && user.agentProfile?.isVerified) ||
+                    (user.role === "ADMIN")) && (
+                    <i className={`fas fa-check-circle verified-icon ${styles.verifiedUserIcon}`} title="Verified User"></i>
+                  )}
+                </span>
+                <i className={`fas fa-chevron-down ${styles.chevronIcon}`}></i>
+              </button>
+
+              <div
+                className={`explore-dropdown-menu ${isProfileDropdownOpen ? "active" : ""}`}
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("a")) setIsProfileDropdownOpen(false);
                 }}
               >
-                <div className={`explore-profile-info ${styles.profileInfoWrap}`}>
-                  <img 
-                    src={`https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || "Student")}&background=02351c&color=fff`} 
-                    alt="Profile" 
-                    className="explore-profile-pic" 
-                  />
-                  {unreadCount > 0 && (
-                    <span className={styles.unreadDot}></span>
-                  )}
-                  <span className={`explore-profile-name ${styles.profileName} ${styles.profileNameWrap}`}>
-                    {user.name ? user.name.split(" ")[0] : "Student"}
-                    {((user.role === "STUDENT" && user.studentProfile?.isVerified) || 
-                      (user.role === "AGENT" && user.agentProfile?.isVerified) || 
-                      (user.role === "ADMIN")) && (
-                      <i className={`fas fa-check-circle verified-icon ${styles.verifiedUserIcon}`} title="Verified User"></i>
-                    )}
+                <Link href={user.role === "AGENT" ? "/agent-dashboard/profile" : (user.role === "ADMIN" ? "/admin-dashboard" : "/student-dashboard/profile")} className="explore-dropdown-item">
+                  <i className={`fas fa-user ${styles.icon16}`}></i> PROFILE
+                </Link>
+                 <Link href="/chat" className={`explore-dropdown-item ${styles.chatDropdownLink}`}>
+                  <span className={styles.chatLabelWrap}>
+                    <i className={`fas fa-comments ${styles.icon16}`}></i> INBOX CHAT
                   </span>
-                  <i className={`fas fa-chevron-down ${styles.chevronIcon}`}></i>
-                </div>
-
-                <div className={`explore-dropdown-menu ${isProfileDropdownOpen ? "active" : ""}`} onClick={(e) => e.stopPropagation()}>
-                  <Link href={user.role === "AGENT" ? "/agent-dashboard/profile" : (user.role === "ADMIN" ? "/admin-dashboard" : "/student-dashboard/profile")} className="explore-dropdown-item">
-                    <i className={`fas fa-user ${styles.icon16}`}></i> PROFILE
-                  </Link>
-                   <Link href="/chat" className={`explore-dropdown-item ${styles.chatDropdownLink}`}>
-                    <span className={styles.chatLabelWrap}>
-                      <i className={`fas fa-comments ${styles.icon16}`}></i> INBOX CHAT
+                  {unreadCount > 0 && (
+                    <span className={styles.unreadBadge}>
+                      {unreadCount}
                     </span>
-                    {unreadCount > 0 && (
-                      <span className={styles.unreadBadge}>
-                        {unreadCount}
-                      </span>
-                    )}
+                  )}
+                </Link>
+                {user.role === "ADMIN" && (
+                  <Link href="/admin-dashboard" className="explore-dropdown-item">
+                    <i className={`fas fa-th-large ${styles.icon16}`}></i> ADMIN PORTAL
                   </Link>
-                  {user.role === "ADMIN" && (
-                    <Link href="/admin-dashboard" className="explore-dropdown-item">
-                      <i className={`fas fa-th-large ${styles.icon16}`}></i> ADMIN PORTAL
-                    </Link>
-                  )}
-                  {user.role === "AGENT" && (
-                    <Link href="/agent-dashboard" className="explore-dropdown-item">
-                      <i className={`fas fa-th-large ${styles.icon16}`}></i> DASHBOARD
-                    </Link>
-                  )}
-                  {user.role === "STUDENT" && (
-                    <Link href="/student-dashboard" className="explore-dropdown-item">
-                      <i className={`fas fa-th-large ${styles.icon16}`}></i> DASHBOARD
-                    </Link>
-                  )}
-                  <Link href={user.role === "AGENT" ? "/agent-dashboard/settings" : "/student-dashboard/settings"} className="explore-dropdown-item">
-                    <i className={`fas fa-cog ${styles.icon16}`}></i> SETTINGS
+                )}
+                {user.role === "AGENT" && (
+                  <Link href="/agent-dashboard" className="explore-dropdown-item">
+                    <i className={`fas fa-th-large ${styles.icon16}`}></i> DASHBOARD
                   </Link>
-                  <div className="explore-dropdown-divider"></div>
-                  <button 
-                    onClick={handleLogout} 
-                    className={`explore-dropdown-item logout-link ${styles.logoutBtn}`}
-                  >
-                    <i className={`fas fa-sign-out-alt ${styles.icon16}`}></i> LOG OUT
-                  </button>
-                </div>
+                )}
+                {user.role === "STUDENT" && (
+                  <Link href="/student-dashboard" className="explore-dropdown-item">
+                    <i className={`fas fa-th-large ${styles.icon16}`}></i> DASHBOARD
+                  </Link>
+                )}
+                <Link href={user.role === "AGENT" ? "/agent-dashboard/settings" : "/student-dashboard/settings"} className="explore-dropdown-item">
+                  <i className={`fas fa-cog ${styles.icon16}`}></i> SETTINGS
+                </Link>
+                <div className="explore-dropdown-divider"></div>
+                <button
+                  onClick={handleLogout}
+                  className={`explore-dropdown-item logout-link ${styles.logoutBtn}`}
+                >
+                  <i className={`fas fa-sign-out-alt ${styles.icon16}`}></i> LOG OUT
+                </button>
               </div>
-            ) : isAuthChecking ? (
-              <div className={`nav-auth-group ${styles.authGroup} ${styles.authGroupPlaceholder}`}></div>
-            ) : (
-              <div className={`nav-auth-group ${styles.authGroup}`}>
-                <Link href="/auth/rolepick" className={`start-btn nav-btn ${styles.authBtnLink}`}>Get started</Link>
-              </div>
-            )}
-          </div>
+            </div>
+          ) : user === undefined ? (
+            <div className={`nav-auth-group ${styles.authGroup} ${styles.authGroupPlaceholder}`}></div>
+          ) : (
+            <div className={`nav-auth-group ${styles.authGroup}`}>
+              <Link href="/auth/rolepick" className={`start-btn nav-btn ${styles.authBtnLink}`}>Get started</Link>
+            </div>
+          )}
         </div>
         
       </nav>
@@ -246,12 +248,14 @@ export default function Navbar() {
               <i className="fa-solid fa-xmark" aria-hidden="true" />
             </button>
           </div>
-          {moreLinks.map(({ href, label }) => (
-            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} onClick={() => moreMenu.current?.close()}>
-              {label}
-            </Link>
-          ))}
-          {user && <button type="button" onClick={handleLogout}>Log out</button>}
+          <div className={styles.moreLinks}>
+            {moreLinks.map(({ href, label, icon }) => (
+              <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} onClick={() => moreMenu.current?.close()}>
+                <i className={`fa-solid ${icon}`} aria-hidden="true" />
+                {label}
+              </Link>
+            ))}
+          </div>
         </div>
       </dialog>
     </>
