@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import BrowserPushSettings from "@/components/BrowserPushSettings";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function MarketplacePage() {
           </span>
           <h1>Marketplace</h1>
           <p>Coming soon</p>
+          <BrowserPushSettings marketplace />
           <Link href="/">Back to Explore</Link>
         </div>
       </main>

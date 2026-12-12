@@ -1,0 +1,49 @@
+.panel {
+  display: grid;
+  gap: 10px;
+  margin-block: 12px;
+  font-size: 14px;
+}
+
+.panel fieldset {
+  display: grid;
+  gap: 8px;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.panel fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.panel input {
+  accent-color: #086440;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.panel button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #d1e9da;
+  border-radius: 10px;
+  background: #e8f5ec;
+  color: #02351c;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.panel button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

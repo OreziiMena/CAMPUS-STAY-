@@ -6,6 +6,8 @@ import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/email-sanitizer";
 import { triggerPusherEvent } from "@/lib/pusher";
 import { randomUUID } from "crypto";
+import { after } from "next/server";
+import { sendUserPush } from "@/lib/browser-push";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.ROOT_DOMAIN || "http://localhost:3000";
 const AVAILABILITY_EXPIRATION_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -269,22 +271,26 @@ export async function respondPropertyAvailability(token: string, responseType: "
 
     const newStatus = responseType === "available" ? "AVAILABLE" : "UNAVAILABLE";
 
-    await prisma.availabilityQuery.update({
-      where: { id: query.id },
-      data: {
-        status: newStatus,
-        respondedAt: new Date(),
-      },
-    });
+    const respondedAt = new Date();
+    const [updated] = await prisma.$transaction([
+      prisma.availabilityQuery.updateMany({
+        where: { id: query.id, status: { not: newStatus } },
+        data: { status: newStatus, respondedAt },
+      }),
+      prisma.property.update({
+        where: { id: query.propertyId },
+        data: { isAvailable: responseType === "available", statusChangedAt: respondedAt },
+      }),
+    ]);
 
-    // Also sync property availability and statusChangedAt timestamp
-    await prisma.property.update({
-      where: { id: query.propertyId },
-      data: {
-        isAvailable: responseType === "available",
-        statusChangedAt: new Date(),
-      },
-    });
+    if (updated.count > 0) {
+      after(() => sendUserPush(query.studentId, "property", {
+        title: "Property availability update",
+        body: newStatus === "AVAILABLE" ? "The agent confirmed the property is available." : "The agent reported that the property is unavailable.",
+        url: `/apartment-details?id=${encodeURIComponent(query.propertyId)}`,
+        tag: `availability-${query.id}`,
+      }).catch(() => console.warn("Property availability push failed")));
+    }
 
     // Trigger Pusher broadcast for real-time update on the property page
     await triggerPusherEvent(`property-${query.propertyId}`, "availability-status", {

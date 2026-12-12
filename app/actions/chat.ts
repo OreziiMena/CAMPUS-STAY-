@@ -5,6 +5,8 @@ import { getCurrentUser } from "./auth";
 import { triggerPusherEvent } from "@/lib/pusher";
 import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/email-sanitizer";
+import { after } from "next/server";
+import { sendUserPush } from "@/lib/browser-push";
 
 export async function getOrCreateChatRoom(propertyId: string) {
   try {
@@ -266,6 +268,14 @@ export async function sendChatMessage(chatRoomId: string, text: string) {
       },
     });
 
+    const recipientId = chatRoom.studentId === user.id ? chatRoom.agentId : chatRoom.studentId;
+    after(() => sendUserPush(recipientId, "chat", {
+      title: "New Campus Tent reply",
+      body: "Open Campus Tent to read your message.",
+      url: `/chat?roomId=${encodeURIComponent(chatRoomId)}`,
+      tag: `chat-${chatRoomId}`,
+    }).catch(() => console.warn("Chat reply push failed")));
+
     // Trigger Pusher real-time broadcast on private conversation channel
     await triggerPusherEvent(`private-chat-${chatRoomId}`, "new-message", {
       id: message.id,
@@ -280,7 +290,6 @@ export async function sendChatMessage(chatRoomId: string, text: string) {
       (async () => {
         try {
           if (chatRoom.property.isRoommateOption) {
-            const recipientId = chatRoom.studentId === user.id ? chatRoom.agentId : chatRoom.studentId;
             const recipientUser = await prisma.user.findUnique({
               where: { id: recipientId },
               include: { studentProfile: true }

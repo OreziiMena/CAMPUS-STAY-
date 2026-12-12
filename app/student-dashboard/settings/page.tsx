@@ -1,4 +1,5 @@
 "use client";
+import BrowserPushSettings from "@/components/BrowserPushSettings";
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -185,6 +186,7 @@ export default function StudentSettings() {
                 >
                   {saveStatus}
                 </button>
+                <BrowserPushSettings />
               </section>
             )}
 

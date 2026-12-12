@@ -129,6 +129,12 @@ npx prisma generate
 npx prisma db push
 ```
 
+### Browser notifications
+
+Browser Push uses the existing `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` credentials. The app creates a persistent VAPID key pair in Redis per runtime environment. Preserve the production push keys and subscriptions across deployments. Preview deployments leave push disabled.
+
+Open Marketplace and choose **Notify me about Marketplace** to receive the coming-soon announcement once per browser subscription. Student and agent App Preferences also offer chat replies and property availability alerts. On iPhone or iPad, install Campus Tent on the Home Screen and open it from there before opting in.
+
 ### 5. Run Development Server
 ```bash
 npm run dev

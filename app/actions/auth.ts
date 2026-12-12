@@ -13,6 +13,7 @@ import { validateFileBuffer, generateSecureFilename } from "@/lib/upload-validat
 import { getAuthSecret } from "@/lib/auth-secret";
 import { logAuditEvent } from "@/lib/audit";
 import { isDeltaStateInstitution } from "@/lib/universities";
+import { PUSH_DEVICE_COOKIE, removePushDevice } from "@/lib/browser-push";
 
 const SESSION_COOKIE_NAME = "campus_stay_session";
 
@@ -314,6 +315,13 @@ export async function loginUser(data: any) {
 
 export async function logoutUser() {
   const cookieStore = await cookies();
+  const deviceId = cookieStore.get(PUSH_DEVICE_COOKIE)?.value;
+  const session = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const userId = session && verifySession(session)?.userId;
+  if (deviceId && typeof userId === "string") {
+    await removePushDevice(userId, deviceId).catch(() => console.warn("Could not disconnect this browser's push notifications"));
+  }
+  cookieStore.delete(PUSH_DEVICE_COOKIE);
   cookieStore.delete(SESSION_COOKIE_NAME);
   return { success: true };
 }

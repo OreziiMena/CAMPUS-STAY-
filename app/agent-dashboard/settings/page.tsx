@@ -1,4 +1,5 @@
 "use client";
+import BrowserPushSettings from "@/components/BrowserPushSettings";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getCurrentUser, updateAgentPassword } from "@/app/actions/auth";
@@ -350,6 +351,7 @@ export default function Settings() {
               >
                 {saveStatus}
               </button>
+              <BrowserPushSettings />
             </section>
           )}
 
