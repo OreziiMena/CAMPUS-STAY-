@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { disableBrowserPush, getBrowserPushSettings, saveBrowserPush, sendBrowserPushTest } from "@/app/actions/browser-push";
+import { disableBrowserPush, getBrowserPushSettings, saveBrowserPush } from "@/app/actions/browser-push";
 import type { PushPreferences } from "@/lib/push-types";
 import styles from "./BrowserPushSettings.module.css";
 
@@ -103,23 +103,6 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
     }
   }
 
-  async function sendTest() {
-    if (busy) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const subscription = await registration.current?.pushManager.getSubscription();
-      if (!subscription) throw new Error("Enable notifications on this device first.");
-      const result = await sendBrowserPushTest(subscription.endpoint);
-      if (!result.success) throw new Error(result.error || "Could not send the test notification.");
-      setMessage("Test sent to this browser. Check your device’s notifications.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not send the test notification.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <section className={styles.panel} aria-label={marketplace ? "Marketplace notifications" : "Browser notifications"}>
       {!marketplace && <h3>Browser notifications</h3>}
@@ -168,9 +151,6 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
             </div>
           </>
         )
-      )}
-      {state === "ready" && saved && (
-        <button type="button" disabled={busy} onClick={sendTest}>Send test notification</button>
       )}
       {message && <p role="status">{message}</p>}
     </section>

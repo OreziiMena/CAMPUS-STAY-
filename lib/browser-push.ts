@@ -1,8 +1,9 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import { generateVAPIDKeys, sendNotification } from "web-push";
 import { isValidPushDevice } from "./push-device";
-import type { PushDevice, PushPreferences } from "./push-types";
+import type { PushBroadcastDraft, PushBroadcastProgress, PushDevice, PushPreferences } from "./push-types";
+import prisma from "./prisma";
 
 const redis = process.env.VERCEL_ENV !== "preview" &&
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
@@ -140,17 +141,104 @@ export async function sendUserPush(userId: string, category: "chat" | "property"
   await Promise.allSettled(recipients.map(([id, subscription]) => deliver(userId, id, subscription, keys, alert)));
 }
 
-export async function sendTestPush(userId: string, deviceId: string) {
-  if (!redis) return false;
-  const device = await redis.hget<Subscription>(userPrefix + userId, deviceId);
-  if (!device) return false;
-  const keys = await getVapidKeys();
-  if (!keys) return false;
+type Campaign = PushBroadcastProgress & { cursor: string | null; startedAt: string };
+const campaignKey = `${prefix}:broadcast:active`;
+const campaignLock = `${prefix}:broadcast:lock`;
 
-  return deliver(userId, deviceId, device, keys, {
-    title: "Campus Tent test notification",
-    body: "Browser notifications are working on this device.",
-    url: "/",
-    tag: "campus-tent-test",
+function progress(campaign: Campaign | null): PushBroadcastProgress | null {
+  if (!campaign) return null;
+  const { id, status, title, body, url, accepted, failed } = campaign;
+  return { id, status, title, body, url, accepted, failed };
+}
+
+async function withCampaignLock<T>(work: (store: Redis) => Promise<T>) {
+  if (!redis) throw new Error("Browser notifications are unavailable.");
+  const token = randomUUID();
+  if (!await redis.set(campaignLock, token, { nx: true, ex: 90 })) {
+    throw new Error("A broadcast is being updated. Wait a moment and continue.");
+  }
+  try {
+    return await work(redis);
+  } finally {
+    await redis.eval(
+      `if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) end
+       return 0`,
+      [campaignLock],
+      [token],
+    ).catch(() => console.warn("Browser push broadcast lock release failed"));
+  }
+}
+
+export async function getPushBroadcast() {
+  if (!redis) throw new Error("Browser notifications are unavailable.");
+  return progress(await redis.get<Campaign>(campaignKey));
+}
+
+export async function createPushBroadcast(draft: PushBroadcastDraft) {
+  return withCampaignLock(async (store) => {
+    const existing = await store.get<Campaign>(campaignKey);
+    if (existing?.status === "sending") {
+      throw new Error("Continue the current broadcast before starting another.");
+    }
+    const campaign: Campaign = {
+      ...draft,
+      id: randomUUID(),
+      cursor: null,
+      startedAt: new Date().toISOString(),
+      status: "sending",
+      accepted: 0,
+      failed: 0,
+    };
+    await store.set(campaignKey, campaign);
+    return progress(campaign)!;
+  });
+}
+
+export async function sendPushBroadcastBatch(id: string) {
+  return withCampaignLock(async (store) => {
+    const campaign = await store.get<Campaign>(campaignKey);
+    if (!campaign || campaign.id !== id) throw new Error("This broadcast is no longer current.");
+    if (campaign.status === "complete") return progress(campaign)!;
+
+    const keys = await getVapidKeys();
+    if (!keys) throw new Error("Browser notifications are unavailable.");
+    const batchSize = 8;
+    const users = await prisma.user.findMany({
+      where: {
+        deletedAt: null,
+        createdAt: { lte: new Date(campaign.startedAt) },
+        ...(campaign.cursor ? { id: { gt: campaign.cursor } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take: batchSize,
+      select: { id: true },
+    });
+    const outcomesKey = `${prefix}:broadcast:outcomes:${id}`;
+    const alert = { title: campaign.title, body: campaign.body, url: campaign.url, tag: `broadcast-${id}` };
+    const results = await Promise.allSettled(users.map(async ({ id: userId }) => {
+      const subscriptions = await store.hgetall<Record<string, Subscription>>(userPrefix + userId);
+      const eligible = Object.entries(subscriptions ?? {}).filter(([, device]) => device.preferences.marketplace);
+      return Promise.allSettled(eligible.map(async ([deviceId, subscription]) => {
+        const receiptId = `${userId}:${deviceId}`;
+        const receipt = await store.hget<"accepted" | "failed">(outcomesKey, receiptId);
+        if (receipt) return receipt;
+        const outcome = await deliver(userId, deviceId, subscription, keys, alert) ? "accepted" : "failed";
+        await store.hset(outcomesKey, { [receiptId]: outcome });
+        return outcome;
+      }));
+    }));
+
+    for (const user of results) {
+      if (user.status === "rejected") throw user.reason;
+      for (const receipt of user.value) {
+        if (receipt.status === "rejected") throw receipt.reason;
+        campaign[receipt.value] += 1;
+      }
+    }
+    campaign.cursor = users.at(-1)?.id ?? campaign.cursor;
+    if (users.length < batchSize) campaign.status = "complete";
+    await store.set(campaignKey, campaign);
+    if (campaign.status === "complete") await store.expire(outcomesKey, 60 * 60 * 24 * 7).catch(() => {});
+    return progress(campaign)!;
   });
 }

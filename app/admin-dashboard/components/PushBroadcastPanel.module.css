@@ -1,0 +1,43 @@
+.panel {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 22px;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #d8e8dc;
+  border-radius: 12px;
+  background: #f7fcf8;
+  color: #173a28;
+}
+
+.panel h2 {
+  font-size: 1.2rem;
+  margin-bottom: 4px;
+}
+
+.panel p {
+  font-size: .9rem;
+}
+
+.fields,
+.preview,
+.actions {
+  display: grid;
+  gap: 10px;
+}
+
+.preview {
+  padding: 14px;
+  border-radius: 10px;
+  background: #edf6ef;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.panel button {
+  justify-self: start;
+}

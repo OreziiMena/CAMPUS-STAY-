@@ -7,7 +7,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { isValidPushDevice } from "@/lib/push-device";
 import {
   getPushPreferences, getPushPublicKey, PUSH_DEVICE_COOKIE, pushDeviceId,
-  removePushDevice, savePushDevice, sendMarketplaceAlert, sendTestPush,
+  removePushDevice, savePushDevice, sendMarketplaceAlert,
 } from "@/lib/browser-push";
 import type { PushPreferences } from "@/lib/push-types";
 
@@ -75,22 +75,5 @@ export async function disableBrowserPush(endpoint: string) {
     return { success: true };
   } catch {
     return { success: false };
-  }
-}
-
-export async function sendBrowserPushTest(endpoint: string) {
-  const user = await getCurrentUser();
-  if (!user || typeof endpoint !== "string" || endpoint.length > 2048) {
-    return { success: false, error: "Enable notifications on this device first." };
-  }
-
-  const rate = await checkRateLimit("browser-push-test", 3, 5, user.id);
-  if (!rate.success) return { success: false, error: rate.error };
-
-  try {
-    if (await sendTestPush(user.id, pushDeviceId(endpoint))) return { success: true };
-    return { success: false, error: "Could not reach this browser subscription. Check your permissions and enable notifications again." };
-  } catch {
-    return { success: false, error: "Could not send the test notification. Try again." };
   }
 }

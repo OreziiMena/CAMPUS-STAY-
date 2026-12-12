@@ -31,8 +31,13 @@ describe("browser push subscriptions", () => {
 const provider = vi.hoisted(() => ({
   get: vi.fn(),
   hget: vi.fn(),
+  hgetall: vi.fn(),
+  hset: vi.fn(),
   set: vi.fn(),
   del: vi.fn(),
+  eval: vi.fn(),
+  expire: vi.fn(),
+  findMany: vi.fn(),
   send: vi.fn(),
 }));
 
@@ -41,6 +46,7 @@ vi.mock("web-push", () => ({
   generateVAPIDKeys: vi.fn(),
   sendNotification: provider.send,
 }));
+vi.mock("../lib/prisma", () => ({ default: { user: { findMany: provider.findMany } } }));
 
 describe("Marketplace announcement", () => {
   beforeEach(() => {
@@ -82,23 +88,43 @@ describe("Marketplace announcement", () => {
     expect(provider.send).not.toHaveBeenCalled();
   });
 
-  it("sends a fixed test notification to the selected subscription", async () => {
-    const endpoint = "https://web.push.apple.com/browser-token";
-    provider.hget.mockResolvedValue({ endpoint, keys });
-    const { sendTestPush } = await import("../lib/browser-push");
-    expect(await sendTestPush("student", "device")).toBe(true);
-    expect(provider.hget).toHaveBeenCalledWith(expect.stringContaining(":user:student"), "device");
+  it("broadcasts to opted-in devices and reuses receipts after an interrupted batch", async () => {
+    const campaign = {
+      id: "campaign", title: "Announcement", body: "See what's new.", url: "/marketplace",
+      cursor: null, startedAt: "2026-12-12T00:00:00Z", status: "sending", accepted: 0, failed: 0,
+    };
+    provider.get.mockImplementation(async (key: string) => {
+      if (key.endsWith(":active")) return { ...campaign };
+      if (key.endsWith(":vapid")) return { publicKey: "public", privateKey: "private" };
+      return "student";
+    });
+    provider.set.mockResolvedValue("OK");
+    provider.eval.mockResolvedValue(1);
+    provider.expire.mockResolvedValue(1);
+    provider.findMany.mockResolvedValue([{ id: "student" }]);
+    provider.hgetall.mockResolvedValue({
+      optedIn: { endpoint: "https://web.push.apple.com/one", keys, preferences: { marketplace: true } },
+      optedOut: { endpoint: "https://web.push.apple.com/two", keys, preferences: { marketplace: false } },
+      alreadySent: { endpoint: "https://web.push.apple.com/three", keys, preferences: { marketplace: true } },
+    });
+    provider.hget.mockImplementation(async (_key: string, field: string) =>
+      field === "student:alreadySent" ? "accepted" : null,
+    );
+    const { sendPushBroadcastBatch } = await import("../lib/browser-push");
+    expect(await sendPushBroadcastBatch("campaign")).toMatchObject({ status: "complete", accepted: 2, failed: 0 });
     expect(provider.send).toHaveBeenCalledTimes(1);
+    expect(provider.send.mock.calls[0][0]).toMatchObject({ endpoint: "https://web.push.apple.com/one" });
     expect(JSON.parse(provider.send.mock.calls[0][1])).toMatchObject({
-      title: "Campus Tent test notification",
+      title: "Announcement",
+      url: "/marketplace",
     });
   });
 
-  it("skips test delivery if the browser is no longer owned by the account", async () => {
-    provider.hget.mockResolvedValue({ endpoint: "https://web.push.apple.com/browser-token", keys });
-    provider.get.mockResolvedValueOnce({ publicKey: "public", privateKey: "private" }).mockResolvedValueOnce("another-account");
-    const { sendTestPush } = await import("../lib/browser-push");
-    expect(await sendTestPush("student", "device")).toBe(false);
+  it("blocks concurrent broadcast batches when the lease is held", async () => {
+    provider.set.mockResolvedValue(null);
+    const { sendPushBroadcastBatch } = await import("../lib/browser-push");
+    await expect(sendPushBroadcastBatch("campaign")).rejects.toThrow("being updated");
+    expect(provider.findMany).not.toHaveBeenCalled();
     expect(provider.send).not.toHaveBeenCalled();
   });
 });

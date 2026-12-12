@@ -1,4 +1,5 @@
 import React from "react";
+import PushBroadcastPanel from "./PushBroadcastPanel";
 
 export const BROADCAST_TEMPLATES = [
   {
@@ -126,12 +127,13 @@ export default function BroadcastTab({
 }: BroadcastTabProps) {
   return (
     <div className="admin-card broadcast-card-wrapper">
+      <PushBroadcastPanel />
       {/* Header */}
       <div className="broadcast-top-header">
         <div className="broadcast-header-flex">
           <div>
             <h2 className="broadcast-heading-title">
-             Send Broadcast Announcements
+             Email announcements
             </h2>
             <p className="broadcast-heading-sub">
               Broadcast official platform announcements, alerts, and feature updates directly to registered students, landlords, or the entire Campus Tent community.

@@ -133,7 +133,9 @@ npx prisma db push
 
 Browser Push uses the existing `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` credentials. The app creates a persistent VAPID key pair in Redis per runtime environment. Preserve the production push keys and subscriptions across deployments. Preview deployments leave push disabled.
 
-Open Marketplace and choose **Enable notifications** to opt in to Marketplace, chat, and property alerts. The coming-soon announcement is sent once per browser subscription. Student and agent App Preferences let users change alert types and send a test notification to their current browser. On iPhone or iPad, install Campus Tent on the Home Screen and open it from there before opting in.
+Open Marketplace and choose **Enable notifications** to opt in to Marketplace, chat, and property alerts. The coming-soon announcement is sent once per browser subscription. Student and agent App Preferences let users change alert types. On iPhone or iPad, install Campus Tent on the Home Screen and open it from there before opting in.
+
+Admins can compose and review a browser announcement under **Admin Dashboard → Broadcast → Browser notifications**. Only browsers that enabled Marketplace announcements are eligible. Leave the panel open while it processes batches, or return and select **Continue broadcast** to resume an interrupted send.
 
 ### 5. Run Development Server
 ```bash

@@ -8,6 +8,9 @@ import { escapeHtml, sanitizeUrl, formatSafeEmailMessage } from "@/lib/email-san
 import { logAuditEvent } from "@/lib/audit";
 import { triggerPusherEvent } from "@/lib/pusher";
 import { revalidatePath } from "next/cache";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { createPushBroadcast, getPushBroadcast, sendPushBroadcastBatch } from "@/lib/browser-push";
+import { pushBroadcastDestinations, type PushBroadcastDraft } from "@/lib/push-types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
@@ -539,6 +542,63 @@ export async function getAgentActivityLogs(params?: {
     return { success: true, logs };
   } catch (err: any) {
     return { success: false, error: err.message || "Failed to load activity logs." };
+  }
+}
+
+export async function getPushBroadcastAction() {
+  const auth = await requireAdminUser();
+  if (!auth.user) return { success: false, error: auth.error };
+  try {
+    return { success: true, campaign: await getPushBroadcast() };
+  } catch {
+    return { success: false, error: "Could not load push broadcasts." };
+  }
+}
+
+export async function startPushBroadcastAction(draft: PushBroadcastDraft) {
+  const auth = await requireAdminUser();
+  if (!auth.user) return { success: false, error: auth.error };
+  if (typeof draft?.title !== "string" || typeof draft.body !== "string" ||
+      !pushBroadcastDestinations.some(({ value }) => draft.url === value)) {
+    return { success: false, error: "Enter a title and message, and select a Campus Tent destination." };
+  }
+
+  const title = draft.title.trim();
+  const body = draft.body.trim();
+  if (!title || title.length > 80 || !body || body.length > 220) {
+    return { success: false, error: "Use a title up to 80 characters and a message up to 220 characters." };
+  }
+  const rate = await checkRateLimit("admin-push-broadcast", 8, 60, auth.user.id);
+  if (!rate.success) return { success: false, error: rate.error };
+
+  try {
+    const campaign = await createPushBroadcast({ title, body, url: draft.url });
+    await logAuditEvent({
+      actorId: auth.user.id,
+      actorEmail: auth.user.email,
+      actorRole: "ADMIN",
+      action: "START_PUSH_BROADCAST",
+      targetType: "BROADCAST",
+      targetId: campaign.id,
+      targetLabel: title,
+      details: "Started a browser push broadcast to Marketplace announcement subscribers.",
+    });
+    return { success: true, campaign };
+  } catch {
+    return { success: false, error: "Could not start the broadcast. Refresh to check for an existing broadcast." };
+  }
+}
+
+export async function continuePushBroadcastAction(id: string) {
+  const auth = await requireAdminUser();
+  if (!auth.user) return { success: false, error: auth.error };
+  if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)) {
+    return { success: false, error: "Invalid broadcast." };
+  }
+  try {
+    return { success: true, campaign: await sendPushBroadcastBatch(id) };
+  } catch {
+    return { success: false, error: "Could not send this batch. Reload the status or continue the broadcast." };
   }
 }
 
