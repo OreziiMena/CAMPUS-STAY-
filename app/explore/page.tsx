@@ -42,6 +42,7 @@ export default function Explore() {
   const [properties, setProperties] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showSafetyTip, setShowSafetyTip] = useState(false);
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const firstSafetyTipDisplay = useRef<boolean | null>(null);
   const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
 
@@ -153,11 +154,11 @@ export default function Explore() {
       <Navbar />
 
       {/* Main Content Area */}
-      <section className="hero">
+      <section className="hero explore-hero">
         <div className="hero-content-wrapper">
           <h1 className="hero-text">Explore Properties</h1>
           <p className="hero-para">
-            Verified Apartment Near your University <br /> We have a wide range of apartments for you to choose from
+            Find student accommodation near your university.
           </p>
 
           <div className="search-section-wrapper">
@@ -206,7 +207,8 @@ export default function Explore() {
 
                 <input 
                   type="text" 
-                  placeholder="Search by university, title, or location..." 
+                  placeholder="University, title, or location"
+                  aria-label="Search properties by university, title, or location"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="search-input-field-custom"
@@ -220,8 +222,21 @@ export default function Explore() {
                 )}
               </div>
 
-              {/* Horizontal Filters (Always Visible) */}
-              <div className="filters-horizontal-row">
+              <div className="explore-mobile-actions">
+                <button
+                  type="button"
+                  aria-controls="explore-filters"
+                  aria-expanded={filtersExpanded}
+                  onClick={() => setFiltersExpanded((expanded) => !expanded)}
+                >
+                  <i className="fa-solid fa-sliders" aria-hidden="true" />
+                  Filters
+                </button>
+                <a href="#property-results">
+                  Browse listings <i className="fa-solid fa-arrow-down" aria-hidden="true" />
+                </a>
+              </div>
+              <div id="explore-filters" className="filters-horizontal-row" data-expanded={filtersExpanded}>
                 {/* Campus Selection */}
                 <div className="filter-select-col">
                   <label htmlFor="filter-uni" className="filter-select-label">Campus</label>
@@ -308,7 +323,7 @@ export default function Explore() {
         </div>
       </section>
 
-      <section className="properties-container">
+      <section id="property-results" className="properties-container" aria-label="Property listings">
         {loading ? (
           <div className="properties-loading-screen">
             <i className="fas fa-spinner fa-spin"></i> Loading Properties...

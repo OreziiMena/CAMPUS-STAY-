@@ -1040,6 +1040,14 @@ body.dark-mode .filters-horizontal-row input::placeholder {
     width: 100%;
 }
 
+.explore-mobile-actions {
+    display: none;
+}
+
+#property-results {
+    scroll-margin-top: 76px;
+}
+
 .search-bar-custom {
     display: flex;
     flex-wrap: wrap;
@@ -2055,6 +2063,75 @@ body.dark-mode .explore-rent-fee-badge {
         width: 100%;
         text-align: center;
         margin-top: 4px;
+    }
+}
+
+@media (max-width: 768px) {
+    .explore-hero {
+        overflow: visible;
+    }
+
+    .explore-hero .hero-text {
+        margin-top: 88px;
+    }
+
+    .explore-hero .search-section-wrapper {
+        margin-top: 14px;
+    }
+
+    .explore-hero .search-form-layout {
+        gap: 8px;
+    }
+
+    .explore-hero .search-bar-custom {
+        min-height: 48px;
+    }
+
+    .explore-hero .search-input-field-custom {
+        flex: 1 1 160px;
+        font-size: 16px;
+    }
+
+    .explore-hero .trust-badges,
+    .explore-hero .filters-horizontal-row[data-expanded="false"] {
+        display: none;
+    }
+
+    .explore-mobile-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        column-gap: 8px;
+    }
+
+    .explore-mobile-actions button,
+    .explore-mobile-actions a {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        gap: 7px;
+        padding-inline: 10px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: #02351c;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .explore-mobile-actions button {
+        background: #e8f3eb;
+        cursor: pointer;
+    }
+
+    body.dark-mode .explore-mobile-actions a {
+        color: #d1f4dc;
+    }
+
+    #property-results {
+        padding-top: 12px;
     }
 }
 

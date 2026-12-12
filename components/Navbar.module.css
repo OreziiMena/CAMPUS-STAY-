@@ -141,6 +141,17 @@
 
   .header .profileInfoWrap {
     min-height: 44px;
+    gap: 6px;
+  }
+
+  .header .profileInfoWrap :global(.explore-profile-pic) {
+    width: 30px;
+    height: 30px;
+  }
+
+  .header .unreadDot {
+    top: 5px;
+    left: 21px;
   }
 
   .header .authBtnLink {
@@ -205,18 +216,6 @@
 
   .tab[aria-current="page"] .tabIcon {
     background: var(--menu-highlight);
-  }
-
-  .tabBadge {
-    position: absolute;
-    top: 0;
-    right: 0;
-    padding: 1px 4px;
-    border-radius: 999px;
-    background: #b42318;
-    color: #fff;
-    font-size: 9px;
-    font-weight: 700;
   }
 
   .moreMenu[open] {

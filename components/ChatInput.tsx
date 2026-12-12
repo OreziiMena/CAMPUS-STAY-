@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef } from "react";
 
 interface ChatInputProps {
   onSendMessage: (text: string) => Promise<boolean | void> | boolean | void;
@@ -17,47 +17,25 @@ export default function ChatInput({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focus input on mount if not disabled
-  useEffect(() => {
-    if (!disabled) {
-      inputRef.current?.focus();
-    }
-  }, [disabled]);
+  const pending = useRef(false);
 
-  const handleSubmit = useCallback(
-    async (e?: React.FormEvent) => {
-      if (e) {
-        e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const draft = text;
+    const message = draft.trim();
+    if (!message || pending.current || disabled) return;
+
+    pending.current = true;
+    setIsSubmitting(true);
+    try {
+      if (await onSendMessage(message) !== false) {
+        setText((current) => current === draft ? "" : current);
       }
-
-      const trimmedText = text.trim();
-      if (!trimmedText || isSubmitting || disabled) {
-        return;
-      }
-
-      // Immediately clear the input for instant responsiveness
-      setText("");
-      setIsSubmitting(true);
-
-      try {
-        await onSendMessage(trimmedText);
-      } catch (err) {
-        console.error("Failed to send message from ChatInput:", err);
-      } finally {
-        setIsSubmitting(false);
-        // Maintain keyboard focus for seamless follow-up messages
-        requestAnimationFrame(() => {
-          inputRef.current?.focus();
-        });
-      }
-    },
-    [text, isSubmitting, disabled, onSendMessage]
-  );
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit();
+    } catch (error) {
+      console.error("Failed to send message from ChatInput:", error);
+    } finally {
+      pending.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -68,10 +46,10 @@ export default function ChatInput({
       <input
         ref={inputRef}
         type="text"
+        aria-label="Message"
         placeholder={placeholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={handleKeyDown}
         disabled={disabled}
         autoComplete="off"
         autoCorrect="on"
@@ -87,6 +65,9 @@ export default function ChatInput({
         disabled={isSendDisabled}
         aria-label="Send message"
         title="Send message"
+        onPointerDown={(event) => {
+          if (document.activeElement === inputRef.current) event.preventDefault();
+        }}
       >
         {isSubmitting ? (
           <i className="fas fa-spinner fa-spin"></i>

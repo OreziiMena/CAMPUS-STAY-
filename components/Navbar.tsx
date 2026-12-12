@@ -100,10 +100,8 @@ export default function Navbar() {
   const mobileTabs = [
     { href: "/", label: "Explore", icon: "fa-regular fa-compass", active: pathname === "/" || pathname === "/explore" },
     { href: "/roommates", label: "Roommates", icon: "fa-solid fa-user-group", active: pathname === "/roommates" },
+    { href: "/marketplace", label: "Marketplace", icon: "fa-solid fa-store", active: pathname === "/marketplace" },
   ];
-  if (user) {
-    mobileTabs.push({ href: "/chat", label: "Chat", icon: "fa-regular fa-comment", active: pathname === "/chat" });
-  }
 
   return (
     <>
@@ -221,9 +219,6 @@ export default function Navbar() {
           <Link key={href} href={href} className={styles.tab} aria-current={active ? "page" : undefined}>
             <span className={styles.tabIcon}>
               <i className={icon} aria-hidden="true" />
-              {href === "/chat" && unreadCount > 0 && (
-                <span className={styles.tabBadge} aria-label={unreadCount + " unread messages"}>{unreadCount > 99 ? "99+" : unreadCount}</span>
-              )}
             </span>
             {label}
           </Link>
