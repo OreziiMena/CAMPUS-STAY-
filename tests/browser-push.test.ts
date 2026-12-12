@@ -81,4 +81,24 @@ describe("Marketplace announcement", () => {
     await sendMarketplaceAlert("student", "device");
     expect(provider.send).not.toHaveBeenCalled();
   });
+
+  it("sends a fixed test notification to the selected subscription", async () => {
+    const endpoint = "https://web.push.apple.com/browser-token";
+    provider.hget.mockResolvedValue({ endpoint, keys });
+    const { sendTestPush } = await import("../lib/browser-push");
+    expect(await sendTestPush("student", "device")).toBe(true);
+    expect(provider.hget).toHaveBeenCalledWith(expect.stringContaining(":user:student"), "device");
+    expect(provider.send).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(provider.send.mock.calls[0][1])).toMatchObject({
+      title: "Campus Tent test notification",
+    });
+  });
+
+  it("skips test delivery if the browser is no longer owned by the account", async () => {
+    provider.hget.mockResolvedValue({ endpoint: "https://web.push.apple.com/browser-token", keys });
+    provider.get.mockResolvedValueOnce({ publicKey: "public", privateKey: "private" }).mockResolvedValueOnce("another-account");
+    const { sendTestPush } = await import("../lib/browser-push");
+    expect(await sendTestPush("student", "device")).toBe(false);
+    expect(provider.send).not.toHaveBeenCalled();
+  });
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { disableBrowserPush, getBrowserPushSettings, saveBrowserPush } from "@/app/actions/browser-push";
+import { disableBrowserPush, getBrowserPushSettings, saveBrowserPush, sendBrowserPushTest } from "@/app/actions/browser-push";
 import type { PushPreferences } from "@/lib/push-types";
 import styles from "./BrowserPushSettings.module.css";
 
@@ -13,7 +13,7 @@ const categories = [
 ] as const;
 
 const noAlerts = { chat: false, property: false, marketplace: false };
-const initialSettings = { chat: true, property: true, marketplace: false };
+const initialSettings = { chat: true, property: true, marketplace: true };
 
 function decodePublicKey(key: string) {
   const value = key.replace(/-/g, "+").replace(/_/g, "/");
@@ -24,7 +24,7 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
   const registration = useRef<ServiceWorkerRegistration>(null);
   const publicKey = useRef("");
   const [state, setState] = useState<"loading" | "ready" | "signed-out" | "unavailable" | "unsupported">("loading");
-  const [preferences, setPreferences] = useState<PushPreferences>(marketplace ? noAlerts : initialSettings);
+  const [preferences, setPreferences] = useState<PushPreferences>(initialSettings);
   const [saved, setSaved] = useState<PushPreferences | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -46,7 +46,7 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
         registration.current = worker;
         publicKey.current = result.publicKey;
         setSaved(result.preferences);
-        setPreferences(result.preferences ?? (marketplace ? noAlerts : initialSettings));
+        setPreferences(result.preferences ?? initialSettings);
       }
       setState(result.status);
     }
@@ -55,7 +55,7 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
       if (!cancelled) setState("unavailable");
     });
     return () => { cancelled = true; };
-  }, [marketplace]);
+  }, []);
 
   async function enable(next: PushPreferences) {
     const worker = registration.current;
@@ -72,7 +72,7 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
           await subscription.unsubscribe();
         }
         setSaved(null);
-        setPreferences(next);
+        setPreferences(initialSettings);
         setMessage("Browser notifications are off.");
         return;
       }
@@ -103,6 +103,23 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
     }
   }
 
+  async function sendTest() {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const subscription = await registration.current?.pushManager.getSubscription();
+      if (!subscription) throw new Error("Enable notifications on this device first.");
+      const result = await sendBrowserPushTest(subscription.endpoint);
+      if (!result.success) throw new Error(result.error || "Could not send the test notification.");
+      setMessage("Test sent to this browser. Check your device’s notifications.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not send the test notification.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className={styles.panel} aria-label={marketplace ? "Marketplace notifications" : "Browser notifications"}>
       {!marketplace && <h3>Browser notifications</h3>}
@@ -114,13 +131,16 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
       {state === "unavailable" && <p>Browser notifications are currently unavailable.</p>}
       {state === "ready" && (
         marketplace ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => enable({ ...preferences, marketplace: !saved?.marketplace })}
-          >
-            {saved?.marketplace ? "Turn off Marketplace alerts" : "Notify me about Marketplace"}
-          </button>
+          <>
+            {!saved && <p>Get Marketplace announcements, chat replies, and property updates.</p>}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => enable(saved ? { ...saved, marketplace: !saved.marketplace } : initialSettings)}
+            >
+              {saved?.marketplace ? "Turn off Marketplace alerts" : saved ? "Notify me about Marketplace" : "Enable notifications"}
+            </button>
+          </>
         ) : (
           <>
             <fieldset disabled={busy}>
@@ -148,6 +168,9 @@ export default function BrowserPushSettings({ marketplace = false }: { marketpla
             </div>
           </>
         )
+      )}
+      {state === "ready" && saved && (
+        <button type="button" disabled={busy} onClick={sendTest}>Send test notification</button>
       )}
       {message && <p role="status">{message}</p>}
     </section>

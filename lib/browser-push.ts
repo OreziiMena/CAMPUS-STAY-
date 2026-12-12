@@ -139,3 +139,18 @@ export async function sendUserPush(userId: string, category: "chat" | "property"
   if (!keys) return;
   await Promise.allSettled(recipients.map(([id, subscription]) => deliver(userId, id, subscription, keys, alert)));
 }
+
+export async function sendTestPush(userId: string, deviceId: string) {
+  if (!redis) return false;
+  const device = await redis.hget<Subscription>(userPrefix + userId, deviceId);
+  if (!device) return false;
+  const keys = await getVapidKeys();
+  if (!keys) return false;
+
+  return deliver(userId, deviceId, device, keys, {
+    title: "Campus Tent test notification",
+    body: "Browser notifications are working on this device.",
+    url: "/",
+    tag: "campus-tent-test",
+  });
+}
